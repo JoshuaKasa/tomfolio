@@ -13,6 +13,8 @@ const trackArtist = document.getElementById('track-artist');
 const trackTime = document.getElementById('track-time');
 const musicWave = document.getElementById('music-wave');
 const trackToggle = document.getElementById('track-toggle');
+const trackPrevious = document.getElementById('track-previous');
+const trackNext = document.getElementById('track-next');
 const jukeboxAudio = document.getElementById('jukebox-audio');
 const jukebox = document.getElementById('jukebox');
 const jukeboxHandle = document.getElementById('jukebox-handle');
@@ -41,6 +43,7 @@ let audioData;
 let waveformFrame;
 let cfgPointerPosition;
 let mascotTiltFrame;
+let mascotTouchTimer;
 const waveBars = [];
 const cosmosTexture = new Image();
 let cosmosTextureReady = false;
@@ -398,6 +401,8 @@ jukeboxSelector.addEventListener('pointerleave', closeJukebox);
 jukeboxPrevious.addEventListener('click', () => changeTrack(-1));
 jukeboxNext.addEventListener('click', () => changeTrack(1));
 jukeboxCurrent.addEventListener('click', () => changeTrack(1));
+trackPrevious.addEventListener('click', () => changeTrack(-1));
+trackNext.addEventListener('click', () => changeTrack(1));
 
 trackToggle.addEventListener('click', async () => {
   if (jukeboxAudio.paused) {
@@ -608,6 +613,31 @@ mascotHolo.addEventListener('pointermove', (event) => {
 
 mascotHolo.addEventListener('pointerleave', () => {
   resetMascotTilt();
+});
+function activateMascotHolo(event) {
+  const bounds = mascotHolo.getBoundingClientRect();
+  const pointerX = Math.max(0, Math.min(1, (event.clientX - bounds.left) / bounds.width));
+  const pointerY = Math.max(0, Math.min(1, (event.clientY - bounds.top) / bounds.height));
+
+  mascotTilt.targetX = (0.5 - pointerY) * 18;
+  mascotTilt.targetY = (pointerX - 0.5) * 18;
+  mascotHolo.classList.add('is-hovered');
+  updateMascotCosmos(pointerX, pointerY);
+  updateMascotTilt();
+
+  window.clearTimeout(mascotTouchTimer);
+  mascotTouchTimer = window.setTimeout(resetMascotTilt, 2_500);
+}
+
+mascotHolo.addEventListener('pointerdown', (event) => {
+  if (event.pointerType === 'mouse') return;
+
+  activateMascotHolo(event);
+});
+mascotHolo.addEventListener('click', (event) => {
+  if (!window.matchMedia('(hover: none)').matches) return;
+
+  activateMascotHolo(event);
 });
 mascotHolo.addEventListener('pointercancel', () => {
   resetMascotTilt();
