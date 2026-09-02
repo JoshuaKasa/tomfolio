@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta
+      name="description"
+      content="Tommaso's portfolio: selected projects, writings, and experience."
+    >
+    <title>Tomfolio</title>
+    <link rel="icon" type="image/png" href="assets/mascot.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Space+Mono:ital@0;1&display=swap"
+      rel="stylesheet"
+    >
+    <link rel="stylesheet" href="styles.css">
+  </head>
+  <body>
+    <div class="cfg-background" id="cfg-background" aria-hidden="true"></div>
+    <main class="portfolio">
+      <section class="music" aria-label="Jukebox">
+        <div class="now-playing" id="now-playing">
+          <span class="now-playing__info">
+            <span class="now-playing__label">Now playing</span>
+            <span class="now-playing__title" id="track-title">Undertale — Original Soundtrack</span>
+            <span class="now-playing__artist" id="track-artist">Toby Fox</span>
+          </span>
+          <span class="now-playing__wave" id="music-wave" aria-hidden="true"></span>
+          <span class="now-playing__time" id="track-time">0:00 / 2:20</span>
+          <button class="now-playing__toggle" id="track-toggle" type="button" aria-label="Pause playback">pause</button>
+        </div>
+        <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch to dark theme">
+          <svg class="theme-icon theme-icon--moon" aria-hidden="true" viewBox="0 0 24 24">
+            <path d="M20.8 15.5A9 9 0 1 1 8.5 3.2a7 7 0 0 0 12.3 12.3Z"></path>
+          </svg>
+          <svg class="theme-icon theme-icon--sun" aria-hidden="true" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path>
+          </svg>
+        </button>
+      </section>
+
+      <header class="intro">
+        <div class="intro-heading">
+          <h1>I'm Tommaso</h1>
+          <div class="mascot-holo">
+            <img class="mascot" src="assets/mascot.png" alt="Illustration of a dog wearing a hat">
+            <canvas class="mascot-cosmos" aria-hidden="true"></canvas>
+          </div>
+        </div>
+
+        <div class="intro-copy">
+          <p id="age-line" aria-live="polite">I’m - currently - calculating my age...</p>
+          <p>
+            Most of my time goes into: back-end programming, reverse engineering and building APIs.
+            I really like understanding how things work behind the hood... and sometimes taking them
+            apart.
+          </p>
+          <p>
+            Outside of programming, music takes up a good chunk of my time. I play guitar, bass and
+            piano and I’m always listening to something, especially <a class="accent-note" href="https://en.wikipedia.org/wiki/Chet_Baker" target="_blank" rel="noopener noreferrer" data-bubble-text="and especially Chet Baker">jazz</a>.
+          </p>
+          <p>
+            <a class="accent-note" href="https://en.wikipedia.org/wiki/Bombardier_beetle" target="_blank" rel="noopener noreferrer" data-bubble-text="my favorite is the bombardier beetle!">Insects</a>
+            and <a class="accent-note" href="https://en.wikipedia.org/wiki/Mourning_dove" target="_blank" rel="noopener noreferrer" data-bubble-text="my favorite is the mourning dove!">birds</a>
+            are high on the list too. I can spend way too much time looking at a bug I’ve never seen
+            before or trying to figure out which bird is making that one sound outside.
+          </p>
+          <p>I constantly learn new things and I’m very curious, both inside and outside the programming world.</p>
+          <p>PS: I also wrestle and do MMA but I’m very kind to everyone :)</p>
+        </div>
+      </header>
+
+      <section class="content-section" aria-labelledby="projects-title">
+        <h2 id="projects-title">Selected Projects</h2>
+        <ul class="entry-list">
+          <li class="entry-item">
+            <button class="entry" type="button" aria-expanded="false" aria-controls="project-one">
+              <span class="entry-number">01 /</span>
+              <span class="entry-name">RCeasy</span>
+              <span class="entry-year">2025 - now</span>
+            </button>
+            <div class="entry-detail" id="project-one" inert><p>A C# integration application that automates communication between radiographic platforms and dental practice management systems. It combines reverse engineering of undocumented interfaces with deployment tooling designed to remove manual client-side configuration.<a class="entry-link" href="https://rceasy.orisline.com" target="_blank" rel="noopener noreferrer">Open↗</a></p></div>
+          </li>
+          <li class="entry-item">
+            <button class="entry" type="button" aria-expanded="false" aria-controls="project-two">
+              <span class="entry-number">02 /</span>
+              <span class="entry-name">ASOS</span>
+              <span class="entry-year">2025</span>
+            </button>
+            <div class="entry-detail" id="project-two" inert><p>A 32-bit operating system written from scratch in C and assembly and booted in QEMU. It includes a custom bootloader, kernel, filesystem, graphics stack, keyboard and mouse input, together with a small set of native applications.<a class="entry-link" href="https://github.com/JoshuaKasa/ASOS" target="_blank" rel="noopener noreferrer">Open↗</a></p></div>
+          </li>
+          <li class="entry-item">
+            <button class="entry" type="button" aria-expanded="false" aria-controls="project-three">
+              <span class="entry-number">03 /</span>
+              <span class="entry-name">CASO</span>
+              <span class="entry-year">2023</span>
+            </button>
+            <div class="entry-detail" id="project-three" inert><p>CASO is a Python-based programming language built around a gradual type system. I designed its syntax, parser, interpreter, bytecode compiler, virtual machine, module system and standard library as an exploration of language implementation.<a class="entry-link" href="https://github.com/JoshuaKasa/CASO" target="_blank" rel="noopener noreferrer">Open↗</a></p></div>
+          </li>
+          <li class="entry-item">
+            <button class="entry" type="button" aria-expanded="false" aria-controls="project-four">
+              <span class="entry-number">04 /</span>
+              <span class="entry-name">van-gonography</span>
+              <span class="entry-year">2023</span>
+            </button>
+            <div class="entry-detail" id="project-four" inert><p>An open-source steganography application for embedding files inside images while preserving their visual appearance. It includes command-line and graphical interfaces, decoding, image comparison, logging and cross-platform support.<a class="entry-link" href="https://github.com/JoshuaKasa/Van-Gonography" target="_blank" rel="noopener noreferrer">Open↗</a></p></div>
+          </li>
+          <li class="entry-item">
+            <button class="entry" type="button" aria-expanded="false" aria-controls="project-five">
+              <span class="entry-number">05 /</span>
+              <span class="entry-name">Loungeware</span>
+              <span class="entry-year">2022</span>
+            </button>
+            <div class="entry-detail" id="project-five" inert><p>I actively contributed to Loungeware, a collaborative collection of rapid-fire microgames. As part of the project, I designed and developed Spookeyes, an original game of my own. Fun fact: it was my first serious public release.<a class="entry-link" href="https://loungeware.games/games/josh_eyes_on_eyes" target="_blank" rel="noopener noreferrer">Open↗</a></p></div>
+          </li>
+        </ul>
+      </section>
+
+      <section class="content-section" aria-labelledby="writings-title">
+        <h2 id="writings-title">My Writings</h2>
+        <ul class="entry-list">
+          <li class="entry-item">
+            <button class="entry" type="button" aria-expanded="false" aria-controls="writing-one">
+              <span class="entry-number">01 /</span>
+              <span class="entry-name">I Reverse Engineered Plants vs. Zombies...</span>
+              <span class="entry-year">2026</span>
+            </button>
+            <div class="entry-detail" id="writing-one" inert><p>A reverse-engineering breakdown of the random number generation used by Plants vs. Zombies. The analysis identifies a 624-state Mersenne Twister implementation, its global wrappers and the limited role of the standard C rand() function.<a class="entry-link" href="https://medium.com/@jizoskasa/i-reverse-engineered-plants-vs-zombies-to-answer-one-very-specific-question-557637a68a3e" target="_blank" rel="noopener noreferrer">Open↗</a></p></div>
+          </li>
+          <li class="entry-item">
+            <button class="entry" type="button" aria-expanded="false" aria-controls="writing-two">
+              <span class="entry-number">02 /</span>
+              <span class="entry-name">How You Can Hide Files Inside Images...</span>
+              <span class="entry-year">2024</span>
+            </button>
+            <div class="entry-detail" id="writing-two" inert><p>A practical introduction to image steganography and the principles behind van-gonography. It explains how file data can be embedded into image pixels with minimal visible change and how the original data can be recovered.<a class="entry-link" href="https://medium.com/@jizoskasa/how-you-can-hide-files-inside-images-the-art-of-steganography-e5c2200a5671" target="_blank" rel="noopener noreferrer">Open↗</a></p></div>
+          </li>
+        </ul>
+      </section>
+
+      <section class="content-section" aria-labelledby="experience-title">
+        <h2 id="experience-title">Experience</h2>
+        <ul class="entry-list">
+          <li class="entry-item">
+            <button class="entry" type="button" aria-expanded="false" aria-controls="experience-one">
+              <span class="entry-number">01 /</span>
+              <span class="entry-name">Henry Schein One</span>
+              <span class="entry-year">2025 - now</span>
+            </button>
+            <div class="entry-detail" id="experience-one" inert><p>I work across systems integration, backend development and IT infrastructure in the dental software sector. My responsibilities include application integrations, reverse engineering, cloud migration, Active Directory administration, endpoint security and technical support.<a class="entry-link" href="https://www.henryscheinone.com/" target="_blank" rel="noopener noreferrer">Open↗</a></p></div>
+          </li>
+        </ul>
+      </section>
+
+      <section class="content-section contact-section" aria-labelledby="contact-title">
+        <h2 id="contact-title">Say hello</h2>
+        <p class="contact-copy">I’m around on these corners of the internet.</p>
+        <nav class="contact-list" aria-label="Tommaso's social links">
+          <a href="https://github.com/JoshuaKasa" target="_blank" rel="noopener noreferrer">GitHub</a>
+          <a href="https://www.linkedin.com/in/tommaso-santamaria-76406a228/" target="_blank" rel="noopener noreferrer">LinkedIn</a>
+          <a href="https://medium.com/@jizoskasa" target="_blank" rel="noopener noreferrer">Medium</a>
+          <a href="https://www.instagram.com/tommasooo.santamaria/?hl=en" target="_blank" rel="noopener noreferrer">Instagram</a>
+          <a class="accent-note" href="https://crackmes.one/user/JoshuaKasa" target="_blank" rel="noopener noreferrer" data-bubble-text="I’ve solved more than 50 crackmes!">Crackmes.one</a>
+        </nav>
+      </section>
+
+    </main>
+    <audio id="jukebox-audio" preload="metadata"></audio>
+    <aside class="jukebox" id="jukebox" aria-label="Jukebox">
+      <button class="jukebox__handle" id="jukebox-handle" type="button" aria-label="Drag the jukebox">
+        <span aria-hidden="true"></span>
+      </button>
+      <nav class="jukebox__selector" id="jukebox-selector" aria-label="Choose a record">
+        <button class="jukebox__option is-previous" type="button" id="jukebox-previous" aria-label="Previous record"></button>
+        <button class="jukebox__option is-current" type="button" id="jukebox-current" aria-label="Change record"></button>
+        <button class="jukebox__option is-next" type="button" id="jukebox-next" aria-label="Next record"></button>
+      </nav>
+      <div class="jukebox__vinyl" aria-hidden="true">
+        <img id="jukebox-cover" src="assets/music/undertale_album_cover.png" alt="">
+      </div>
+    </aside>
+    <div class="theme-wipe" id="theme-wipe" aria-hidden="true"></div>
+    <div class="scroll-progress" aria-hidden="true"></div>
+    <div class="birthday-bubble" id="birthday-bubble" role="tooltip" aria-hidden="true">
+      Wish me a happy birthday!
+    </div>
+    <script src="script.js"></script>
+  </body>
+</html>
