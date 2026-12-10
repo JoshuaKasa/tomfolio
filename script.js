@@ -41,6 +41,7 @@ let audioContext;
 let audioAnalyser;
 let audioData;
 let waveformFrame;
+let waveformResets = [];
 let cfgPointerPosition;
 let mascotTiltFrame;
 let mascotTouchTimer;
@@ -298,6 +299,20 @@ function renderWaveform() {
 }
 
 function setPlaybackState(playing) {
+  const shouldAnimate = isTrackPlaying !== playing
+    && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const previousBars = shouldAnimate ? waveBars.map((bar) => {
+    const style = getComputedStyle(bar);
+    return {
+      height: style.height,
+      transform: style.transform,
+      opacity: style.opacity,
+      renderedHeight: bar.getBoundingClientRect().height,
+    };
+  }) : [];
+
+  waveformResets.forEach((animation) => animation.cancel());
+  waveformResets = [];
   isTrackPlaying = playing;
   trackToggle.textContent = playing ? 'pause' : 'play';
   trackToggle.setAttribute('aria-label', playing ? 'Pause playback' : 'Resume playback');
@@ -309,6 +324,28 @@ function setPlaybackState(playing) {
   if (playing) {
     cancelAnimationFrame(waveformFrame);
     renderWaveform();
+    waveformResets = previousBars.flatMap((style, index) => {
+      const bar = waveBars[index];
+      const scale = style.renderedHeight / Math.max(bar.getBoundingClientRect().height, 0.1);
+      const timing = { duration: 550, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' };
+
+      return [
+        bar.animate([
+          { transform: `scaleY(${scale})` },
+          { transform: 'scaleY(1)' },
+        ], { ...timing, composite: 'add' }),
+        bar.animate([
+          { opacity: style.opacity },
+          { opacity: getComputedStyle(bar).opacity },
+        ], timing),
+      ];
+    });
+  } else {
+    cancelAnimationFrame(waveformFrame);
+    waveformResets = previousBars.map(({ height, transform, opacity }, index) => waveBars[index].animate([
+      { height, transform, opacity },
+      { height: '2px', transform: 'none', opacity: 0.5 },
+    ], { duration: 550, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }));
   }
 }
 
@@ -1030,6 +1067,34 @@ window.testAgeSecondEffect = () => runAgeEffectTest(5);
 updateAge();
 setInterval(updateAge, 1_000);
 scheduleRandomShake();
+
+const reduceShineMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+reduceShineMotion.addEventListener('change', () => {
+  if (reduceShineMotion.matches) {
+    document.querySelectorAll('.accent-note, .birthday-age').forEach((element) => {
+      element.style.removeProperty('--shine-x');
+    });
+  }
+});
+
+function updateAccentShine(time) {
+  if (!reduceShineMotion.matches) {
+    const portfolioBounds = document.querySelector('.portfolio').getBoundingClientRect();
+    const progress = (time % 6000) / 6000;
+    const beamX = portfolioBounds.left - 80 + progress * (portfolioBounds.width + 160);
+
+    document.querySelectorAll('.accent-note, .birthday-age').forEach((element) => {
+      const bounds = element.getBoundingClientRect();
+      const localX = beamX - bounds.left;
+      element.style.setProperty('--shine-x', `${localX}px`);
+    });
+  }
+
+  requestAnimationFrame(updateAccentShine);
+}
+
+requestAnimationFrame(updateAccentShine);
 
 function setDominoOrigin(activeEntry) {
   const activeIndex = Array.from(entries).indexOf(activeEntry);

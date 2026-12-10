@@ -15,7 +15,7 @@
       href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Space+Mono:ital@0;1&display=swap"
       rel="stylesheet"
     >
-    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="styles.css?v=career-7">
   </head>
   <body>
     <div class="cfg-background" id="cfg-background" aria-hidden="true"></div>
@@ -46,7 +46,10 @@
 
       <header class="intro">
         <div class="intro-heading">
-          <h1>I'm Tommaso</h1>
+          <div class="intro-title">
+            <h1>I'm Tommaso</h1>
+            <p class="intro-tagline">Software Developer · Reverse Engineer</p>
+          </div>
           <div class="mascot-holo">
             <img class="mascot" src="assets/mascot.png" alt="Illustration of a dog wearing a hat">
             <canvas class="mascot-cosmos" aria-hidden="true"></canvas>
@@ -152,7 +155,23 @@
               <span class="entry-name">Henry Schein One</span>
               <span class="entry-year">2025 - now</span>
             </button>
-            <div class="entry-detail" id="experience-one" inert><p>I work across systems integration, backend development and IT infrastructure in the dental software sector. My responsibilities include application integrations, reverse engineering, cloud migration, Active Directory administration, endpoint security and technical support.<a class="entry-link" href="https://www.henryscheinone.com/" target="_blank" rel="noopener noreferrer">Open↗</a></p></div>
+            <ol class="career-timeline" aria-label="Roles at Henry Schein One, newest first">
+              <li class="career-timeline__role career-timeline__role--current">
+                <span class="career-timeline__node" aria-hidden="true"></span>
+                <span class="career-timeline__copy">
+                  <span class="career-timeline__status">Current role</span>
+                  <span class="career-timeline__title">Software Developer &amp; Reverse Engineer</span>
+                </span>
+              </li>
+              <li class="career-timeline__role">
+                <span class="career-timeline__node" aria-hidden="true"></span>
+                <span class="career-timeline__copy">
+                  <span class="career-timeline__status">Previously</span>
+                  <span class="career-timeline__title">Junior Integration Analyst &amp; IT Developer</span>
+                </span>
+              </li>
+            </ol>
+            <div class="entry-detail" id="experience-one" inert><p>I joined as a Junior Integration Analyst &amp; IT Developer and now work as a Software Developer &amp; Reverse Engineer in the dental software sector. My work spans application integrations, backend systems, reverse engineering, cloud migration, Active Directory administration, endpoint security and technical support.<a class="entry-link" href="https://www.henryscheinone.com/" target="_blank" rel="noopener noreferrer">Open↗</a></p></div>
           </li>
         </ul>
       </section>
@@ -189,6 +208,6 @@
     <div class="birthday-bubble" id="birthday-bubble" role="tooltip" aria-hidden="true">
       Wish me a happy birthday!
     </div>
-    <script src="script.js"></script>
+    <script src="script.js?v=wave-5"></script>
   </body>
 </html>
