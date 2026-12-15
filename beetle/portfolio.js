@@ -25,6 +25,8 @@
   let press;
   let swing;
   let dragged = false;
+  let lastMouse;
+  let stillFrame = false;
   let nextLayoutCheck = 0;
 
   // Both canvases and the ground plane are centred on the viewport.
@@ -39,6 +41,10 @@
   }
 
   function draw() {
+    // Keep the settled pose on the canvas between antenna movements.
+    const still = !swing && !pet.plumes.length && pet.pause?.still;
+    if (still && stillFrame) return;
+    stillFrame = still;
     if (swing) {
       const offset = 1 - swing.leap;
       place(press.x + swing.offsetX * offset, press.y + swing.offsetY * offset);
@@ -87,6 +93,7 @@
   }
 
   function resize() {
+    stillFrame = false;
     const rect = trail.getBoundingClientRect();
     // Measure the layout width before the warning's temporary scale.
     zoom = rect.width ? parseFloat(getComputedStyle(canvas).width) / canvas.width : 0;
@@ -147,6 +154,7 @@
 
   function syncPlayback() {
     cancelAnimationFrame(frame);
+    lastMouse = null;
     if (!visible || document.hidden || reducedMotion.matches) cursor.reset();
     previous = performance.now();
     if (playing()) frame = requestAnimationFrame(animate);
@@ -215,8 +223,32 @@
     syncPlayback();
   }
 
+  function senseApproach(event) {
+    const previous = lastMouse;
+    if (previous && event.timeStamp - previous.time < 10) return;
+    lastMouse = { x: event.clientX, y: event.clientY, time: event.timeStamp };
+    if (!previous || !pet.pause || press || event.buttons || reducedMotion.matches) return;
+
+    // Measure closing speed, so a fast pass alongside the beetle doesn't scare it.
+    const dt = event.timeStamp - previous.time;
+    if (dt > 150) return;
+    const x = innerWidth / 2 + pet.position.x * zoom;
+    const y = innerHeight / 2 + pet.position.y * zoom * pitch;
+    const dx = event.clientX - x;
+    const dy = event.clientY - y;
+    const distance = Math.hypot(dx, dy);
+    const approach = Math.hypot(previous.x - x, previous.y - y) - distance;
+    if (distance > 165 || approach <= 0) return;
+    if (distance < 110 && approach / dt > 1.2 && event.target !== button) {
+      pet.flee(dx / zoom, dy / (zoom * pitch));
+    } else {
+      pet.pause.alert = 1.6;
+    }
+  }
+
   function trackPointer(event) {
     if (!event.isPrimary || !zoom) return;
+    if (event.pointerType === 'mouse') senseApproach(event);
     if (event.pointerType === 'mouse' && (pet.defense || pet.plumes.length || cursor.active)) {
       cursor.move(event);
     }

@@ -61,7 +61,7 @@ class BeetleGroom {
     this.side = side;
     this.kind = kind;
     this.time = 0;
-    this.duration = kind === 'stretch' ? 1.16 : 1.65 + Math.random() * 0.45;
+    this.duration = kind === 'stretch' ? 2 : 2.5 + Math.random() * 1.5;
   }
 
   get weight() {
@@ -122,6 +122,45 @@ class BeetleGroom {
   }
 }
 
+// Pauses run in real seconds, independently of the faster gait clock.
+class BeetlePause {
+  constructor(kind, duration) {
+    this.kind = kind;
+    this.duration = duration;
+    this.time = 0;
+    this.alert = 0;
+    this.attention = 0;
+    this.flickAt = 1.5 + Math.random() * 3;
+    this.side = Math.random() < 0.5 ? -1 : 1;
+  }
+
+  advance(dt) {
+    this.time += dt;
+    this.alert = Math.max(0, this.alert - dt);
+    this.attention = Math.min(1, this.attention + dt * 6, this.alert / 0.45);
+    if (this.time > this.flickAt + 0.9) {
+      this.flickAt = this.time + 2 + Math.random() * 5;
+      this.side = Math.random() < 0.5 ? -1 : 1;
+    }
+  }
+
+  get activity() {
+    // Let both antennae settle, and raise them again just before walking.
+    const edge = Math.min(this.time, this.duration - this.time);
+    const baseline = this.kind === 'rest' ? 0 : 0.55;
+    return Math.max(baseline, 1 - edge / 0.4, this.attention);
+  }
+
+  get flick() {
+    const t = (this.time - this.flickAt) / 0.9;
+    return t > 0 && t < 1 ? 0.34 * Math.sin(Math.PI * t) ** 2 * (1 - this.activity) : 0;
+  }
+
+  get still() {
+    return this.activity === 0 && this.flick === 0;
+  }
+}
+
 class BeetlePet extends BeetleWalker {
   static fleeDuration = 1.1;
 
@@ -134,8 +173,8 @@ class BeetlePet extends BeetleWalker {
     this.obstacles = [];
     this.route = [];
     this.plumes = [];
-    this.defense = this.groom = null;
-    this.nextGroom = 3 + Math.random() * 3;
+    this.defense = this.groom = this.pause = null;
+    this.exploreFor = 3 + Math.random() * 3;
     this.groomSide = Math.random() < 0.5 ? -1 : 1;
     this.groomIndex = 0;
     this.untilStretch = 2 + Math.floor(Math.random() * 2);
@@ -237,7 +276,7 @@ class BeetlePet extends BeetleWalker {
     if (goal) {
       this.travelTo(this.clearance(goal.x, goal.y) < 60 ? this.freeSpot(goal) : goal);
     } else if (this.clearance(this.position.x, this.position.y) < 55) {
-      this.groom = null;
+      this.groom = this.pause = null;
       this.bend = this.rest = 0;
       this.travelTo(this.freeSpot(this.position));
     }
@@ -276,6 +315,7 @@ class BeetlePet extends BeetleWalker {
       this.defense.steer(this.position, dt);
       return;
     }
+    if (this.groom || this.pause) return;
     if (!this.destination && this.rest <= dt) {
       this.bounds = this.screen;
       // Break up long walks with a short exploratory step and a pause.
@@ -296,9 +336,14 @@ class BeetlePet extends BeetleWalker {
       if (Math.hypot(x - this.position.x, y - this.position.y) >= 14) break;
       this.nextLeg();
     }
-    const arriving = this.probing && this.destination;
+    const arriving = this.destination;
     super.walk(dt);
-    if (arriving && !this.destination) this.rest = 0.25 + 0.35 * Math.random();
+    if (arriving && !this.destination && !this.fleeTime) {
+      this.rest = 0;
+      if (this.exploreFor > 0) this.pause = new BeetlePause('hesitate', 0.5 + Math.random() * 1.5);
+      else if (Math.random() < 0.92) this.beginGroom();
+      else this.beginPause();
+    }
   }
 
   drop(x, y) {
@@ -309,12 +354,15 @@ class BeetlePet extends BeetleWalker {
     this.position.y = this.clamp(y, this.limitY);
     this.gait = new BeetleGait(this.position);
     this.speed = this.yawRate = this.fleeTime = this.bend = 0;
-    this.defense = this.destination = this.groom = null;
+    this.defense = this.destination = this.groom = this.pause = null;
     this.rest = 0.45;
-    this.nextGroom = 4;
+    this.exploreFor = 4;
   }
 
-  flee(dx, dy) {
+  flee(dx, dy, warning = false) {
+    this.pause = null;
+    this.warning = warning;
+    this.exploreFor = 5;
     // Prefer open space away from the contact, with room for a U-turn.
     const { x, y, angle } = this.position;
     const heading = Math.hypot(dx, dy) < 3 ? angle : Math.atan2(-dy, -dx);
@@ -339,7 +387,7 @@ class BeetlePet extends BeetleWalker {
 
   // Only the escape immediately before a discharge carries a warning.
   get warningAge() {
-    if (this.clicks !== this.threshold - 1 || !this.fleeTime) return null;
+    if (!this.warning || !this.fleeTime) return null;
     return BeetlePet.fleeDuration - this.fleeTime;
   }
 
@@ -352,13 +400,12 @@ class BeetlePet extends BeetleWalker {
 
   startle(dx, dy) {
     if (this.defense) return;
-    this.groom = null;
+    this.groom = this.pause = null;
     this.probing = false;
     this.bend = 0;
-    this.nextGroom = 5;
     this.clicks++;
     if (this.clicks < this.threshold) {
-      this.flee(dx, dy);
+      this.flee(dx, dy, this.clicks === this.threshold - 1);
       return;
     }
 
@@ -398,7 +445,24 @@ class BeetlePet extends BeetleWalker {
       this.groomSide *= -1;
       this.untilStretch--;
     }
-    this.nextGroom = 3 + Math.random() * 4;
+  }
+
+  beginPause() {
+    // Read the visitor's local clock at each stop, including after a timezone change.
+    const now = new Date();
+    const hour = now.getHours() + now.getMinutes() / 60;
+    const night = (1 + Math.cos((hour - 1) * Math.PI / 12)) / 2;
+    this.exploreFor = 3 + Math.random() * 2.5 + night;
+    if (Math.random() < 0.26 + 0.6 * night) {
+      this.pause = new BeetlePause('observe', 2 + Math.random() * 3);
+      return;
+    }
+    const { x, y } = this.position;
+    const secluded = Math.min(this.limitX - Math.abs(x), this.limitY - Math.abs(y)) < 125
+      && this.clearance(x, y) > 90;
+    const long = secluded && Math.random() < 0.25 * (1 - night);
+    const duration = long ? 20 + Math.random() * 25 : 5 + Math.random() * 15;
+    this.pause = new BeetlePause('rest', duration);
   }
 
   tick(dt) {
@@ -407,19 +471,24 @@ class BeetlePet extends BeetleWalker {
     } else if (this.groom) {
       this.groom.time += dt;
       this.bend = this.groom.bend;
-      if (this.groom.time >= this.groom.duration) this.groom = null;
+      if (this.groom.time >= this.groom.duration) {
+        this.groom = null;
+        this.beginPause();
+      }
+    } else if (this.pause) {
+      this.pause.advance(dt);
+      if (this.pause.still) return;
+      if (this.pause.time >= this.pause.duration) this.pause = null;
     } else {
-      this.nextGroom -= dt;
+      if (this.destination) this.exploreFor -= dt;
       this.fleeTime = Math.max(0, this.fleeTime - dt);
-      if (this.nextGroom <= 0 && !this.destination && !this.speed) this.beginGroom();
     }
-    if (this.groom) this.rest = 0.25;
     super.advance(dt * (1 + 0.75 * Math.min(1, this.fleeTime * 3)));
   }
 
   paint(ctx, pickup) {
     const { groom, bend } = this;
     const crouch = pickup?.crouch ?? this.defense?.crouch ?? 0;
-    return super.draw(ctx, 'walk', { groom, bend, crouch, pickup });
+    return super.draw(ctx, 'walk', { groom, bend, crouch, pickup, pause: this.pause });
   }
 }

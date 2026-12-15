@@ -71,21 +71,24 @@ const beetleSprite = (() => {
     ctx.restore();
   }
 
-  function appendages(angle, legs, time, groom) {
+  function appendages(angle, legs, time, groom, pause) {
     const segments = [];
     let contact;
     const c = Math.cos(angle);
     const s = Math.sin(angle);
     const local = (u, v, z) => ({ x: c * u - s * v, y: s * u + c * v, z });
+    const activity = pause?.activity ?? 1;
     for (const sign of [-1, 1]) {
-      const sweep = 0.24 * Math.sin(time * 4.1 + sign) + 0.16 * Math.cos(time * 7.3);
+      const flick = pause?.side === sign ? pause.flick : 0;
+      const sweep = activity * (0.24 * Math.sin(time * 4.1 + sign) + 0.16 * Math.cos(time * 7.3));
       let forward = 38;
       let side = 4;
       let tip = local(forward, sign * side, 12);
       const comb = groom?.side === sign ? groom.comb : 0;
       const brush = comb ? 4.7 + 1.65 * groom.stroke : 0;
       for (let i = 0; i < 9; i++) {
-        const bend = 1.25 + sweep - i * 0.16 + 0.18 * Math.sin(time * 5 - i * 0.6 + sign)
+        const bend = 1.25 + sweep - i * 0.16 + activity * 0.18 * Math.sin(time * 5 - i * 0.6 + sign)
+          + flick * (0.45 + i * 0.12)
           + comb * (0.18 + i * 0.24);
         forward += Math.cos(bend) * 4.4;
         side += Math.sin(bend) * 4.4;
@@ -160,7 +163,7 @@ const beetleSprite = (() => {
     const { bend = 0, crouch = 0, pickup } = action || {};
     const leap = pickup?.leap ?? 0;
     if (bend || crouch || leap) brace(legs, angle, bend, crouch, leap);
-    const segments = appendages(angle, legs, time, action?.groom);
+    const segments = appendages(angle, legs, time, action?.groom, action?.pause);
     if (!spread && !leap) drawShadow(ctx, angle, segments, bend);
     if (leap) {
       const turn = -Math.PI / 2 - angle;
