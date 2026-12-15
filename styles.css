@@ -848,37 +848,23 @@ h1 {
 }
 
 .mascot-holo {
-  --mascot-rotate-x: 0deg;
-  --mascot-rotate-y: 0deg;
-  --holo-x: 50%;
-  --holo-y: 50%;
-  --holo-shift-x: 0px;
-  --holo-shift-y: 0px;
-  --holo-secondary-x: 0px;
-  --holo-secondary-y: 0px;
-  --holo-color-x: 50%;
-  --holo-color-y: 50%;
-  --holo-light-x: 50%;
-  --holo-light-y: 50%;
-  --mascot-surface-brightness: 1;
-  --holo-hue: 0deg;
-  --holo-brightness: 1;
-  --holo-glint: 0;
+  --mascot-tilt: none;
   position: relative;
   flex: 0 0 auto;
   width: clamp(7.75rem, 18vw, 12.5rem);
-  perspective: 24rem;
-  transform: perspective(24rem) rotateX(var(--mascot-rotate-x)) rotateY(var(--mascot-rotate-y));
-  transform-style: preserve-3d;
-  will-change: transform;
+}
+
+/* Keep the hit area flat and both printed layers on the same plane. */
+.mascot,
+.mascot-cosmos {
+  display: block;
+  width: 100%;
+  transform: var(--mascot-tilt);
+  pointer-events: none;
 }
 
 .mascot {
-  display: block;
-  width: 100%;
   height: auto;
-  margin: 0;
-  object-fit: contain;
   transition: filter 360ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -886,128 +872,19 @@ h1 {
   filter: brightness(0) saturate(100%) invert(93%) sepia(13%) saturate(352%) hue-rotate(346deg) brightness(105%) contrast(95%);
 }
 
-.mascot-holo::before,
-.mascot-holo::after {
-  position: absolute;
-  inset: 0;
-  content: "";
-  opacity: 0;
-  pointer-events: none;
-  transform: translateZ(0.5rem);
-  transition: opacity 260ms ease;
-  -webkit-mask-image: url("assets/mascot.png");
-  -webkit-mask-position: center;
-  -webkit-mask-repeat: no-repeat;
-  -webkit-mask-size: contain;
-  mask-image: url("assets/mascot.png");
-  mask-position: center;
-  mask-repeat: no-repeat;
-  mask-size: contain;
-}
-
-.mascot-holo::before {
-  display: block;
-  background: radial-gradient(ellipse 50% 62% at var(--holo-light-x) var(--holo-light-y), rgb(238 251 255 / 0.26) 0%, rgb(160 222 255 / 0.13) 46%, transparent 78%);
-  filter: blur(0.35px);
-  mix-blend-mode: screen;
-}
-
-.mascot-holo::after {
-  display: none;
-}
-
 .mascot-cosmos {
   position: absolute;
-  z-index: 2;
   inset: 0;
-  background-image: url("assets/holo-mask.png");
-  background-position: center;
-  background-repeat: no-repeat;
-  background-size: 145% auto;
-  filter: brightness(var(--holo-brightness)) contrast(1.16);
-  mix-blend-mode: screen;
-  opacity: 0;
-  pointer-events: none;
-  transform: translateZ(0.75rem);
-  transition: opacity 380ms cubic-bezier(0.22, 1, 0.36, 1);
-  -webkit-mask-image: url("assets/mascot.png");
-  -webkit-mask-position: center;
-  -webkit-mask-repeat: no-repeat;
-  -webkit-mask-size: contain;
-  mask-image: url("assets/mascot.png");
-  mask-position: center;
-  mask-repeat: no-repeat;
-  mask-size: contain;
-}
-
-.mascot-cosmos::after {
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(ellipse 16% 22% at var(--holo-light-x) var(--holo-light-y), rgb(255 255 255 / 0.92) 0%, rgb(195 240 255 / 0.44) 38%, transparent 75%);
-  content: "";
-  mix-blend-mode: screen;
-  opacity: 0.32;
-  pointer-events: none;
-  animation: cosmos-twinkle 1.8s ease-in-out infinite alternate;
-  -webkit-mask-image: url("assets/holo-alpha.png");
-  -webkit-mask-position: center;
-  -webkit-mask-repeat: no-repeat;
-  -webkit-mask-size: 145% auto;
-  mask-image: url("assets/holo-alpha.png");
-  mask-position: center;
-  mask-repeat: no-repeat;
-  mask-size: 145% auto;
-}
-
-.mascot-cosmos::before {
-  display: none;
-}
-
-canvas.mascot-cosmos {
-  display: block;
-  width: 100%;
   height: 100%;
-  background: transparent;
-  filter: none;
-  mix-blend-mode: normal;
-  -webkit-mask-image: url("assets/mascot.png");
-  -webkit-mask-position: center;
-  -webkit-mask-repeat: no-repeat;
-  -webkit-mask-size: contain;
-  mask-image: url("assets/mascot.png");
-  mask-position: center;
-  mask-repeat: no-repeat;
-  mask-size: contain;
+  opacity: 0;
+  transition: opacity 420ms ease-out;
+  -webkit-mask: url("assets/mascot.png") center / 100% 100% no-repeat;
+  mask: url("assets/mascot.png") center / 100% 100% no-repeat;
 }
 
 .mascot-holo.is-hovered .mascot-cosmos {
-  opacity: 1;
-}
-
-
-
-.mascot-holo.is-hovered::before {
-  opacity: 0.14;
-}
-
-.mascot-holo.is-hovered .mascot {
-  filter: brightness(var(--mascot-surface-brightness)) saturate(1.04) contrast(1.02);
-}
-
-@keyframes cosmos-twinkle {
-  from {
-    opacity: 0.2;
-    transform: scale(0.96);
-  }
-
-  to {
-    opacity: 0.38;
-    transform: scale(1.04);
-  }
-}
-
-:root[data-theme="dark"] .mascot-holo.is-hovered .mascot {
-  filter: brightness(0) saturate(100%) invert(93%) sepia(13%) saturate(352%) hue-rotate(346deg) brightness(105%) contrast(95%) brightness(var(--mascot-surface-brightness));
+  opacity: 0.9;
+  transition: opacity 520ms ease-in-out;
 }
 
 .beetle-trail {
@@ -1116,6 +993,8 @@ canvas.mascot-cosmos {
 .age-unit {
   position: relative;
   display: inline-block;
+  white-space: nowrap;
+  text-align: end;
 }
 
 .age-number {
@@ -1267,26 +1146,31 @@ canvas.mascot-cosmos {
 }
 
 .letter-shake {
-  display: inline-block;
+  /* Inline letters keep the same line-break opportunities as the original word. */
+  position: relative;
   animation: letter-shake 460ms ease-in-out;
 }
 
 @keyframes letter-shake {
   0%,
   100% {
-    transform: translate(0) rotate(0);
+    left: 0;
+    top: 0;
   }
 
   25% {
-    transform: translate(var(--shake-x), var(--shake-y)) rotate(var(--shake-rotation));
+    left: var(--shake-x);
+    top: var(--shake-y);
   }
 
   50% {
-    transform: translate(var(--shake-x-alt), var(--shake-y-alt)) rotate(var(--shake-rotation-alt));
+    left: var(--shake-x-alt);
+    top: var(--shake-y-alt);
   }
 
   75% {
-    transform: translate(var(--shake-x-end), var(--shake-y-end)) rotate(var(--shake-rotation-end));
+    left: var(--shake-x-end);
+    top: var(--shake-y-end);
   }
 }
 
@@ -1676,10 +1560,6 @@ h2 {
     margin-left: 1.95rem;
   }
 
-  .now-playing__wave {
-    display: none;
-  }
-
   .jukebox__selector {
     width: min(10rem, 58vw);
   }
@@ -1734,15 +1614,6 @@ h2 {
     padding-right: 0.35rem;
     padding-left: 0.35rem;
     font-size: 0.68rem;
-  }
-
-  .now-playing {
-    grid-template-areas:
-      "info toggle"
-      "time time";
-    grid-template-columns: minmax(0, 1fr) 2.8rem;
-    gap: 0.32rem 0.45rem;
-    padding-bottom: 0.3rem;
   }
 
   .now-playing__time {
@@ -1802,10 +1673,16 @@ h2 {
   .now-playing {
     grid-template-areas:
       "info info toggle"
-      "previous time next";
-    grid-template-columns: 2.65rem minmax(0, 1fr) 2.65rem;
+      "previous time next"
+      "wave wave wave";
+    grid-template-columns: 2.8rem minmax(0, 1fr) 2.8rem;
     gap: 0.4rem 0.55rem;
     padding-bottom: 0.35rem;
+  }
+
+  .now-playing__wave {
+    justify-content: center;
+    padding-right: 0;
   }
 
   .now-playing__skip {
@@ -1836,14 +1713,6 @@ h2 {
   .now-playing__time {
     align-self: center;
     text-align: center;
-  }
-
-  .mascot-holo.is-hovered .mascot-cosmos {
-    opacity: 0.95;
-  }
-
-  .mascot-holo.is-hovered::before {
-    opacity: 0.3;
   }
 
   .entry:hover {

@@ -3,7 +3,6 @@ const ageLine = document.getElementById('age-line');
 const birthdayBubble = document.getElementById('birthday-bubble');
 const portfolio = document.querySelector('.portfolio');
 const title = document.querySelector('h1');
-const mascot = document.querySelector('.mascot');
 const mascotHolo = document.querySelector('.mascot-holo');
 const mascotCosmos = document.querySelector('.mascot-cosmos');
 const scrollProgress = document.querySelector('.scroll-progress');
@@ -43,18 +42,8 @@ let audioData;
 let waveformFrame;
 let waveformResets = [];
 let cfgPointerPosition;
-let mascotTiltFrame;
-let mascotTouchTimer;
 const waveBars = [];
-const cosmosTexture = new Image();
-let cosmosTextureReady = false;
-let cosmosMask;
-
-cosmosTexture.addEventListener('load', () => {
-  cosmosTextureReady = true;
-  drawMascotCosmos();
-});
-cosmosTexture.src = 'assets/holo-alpha.png';
+const reduceShineMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
 function loadControlFlowGraph() {
   if (!cfgBackground) return;
@@ -204,6 +193,9 @@ function switchTheme() {
   window.setTimeout(() => {
     document.documentElement.dataset.theme = nextTheme;
     updateThemeToggle();
+    if (mascotHolo.classList.contains('is-hovered')) {
+      drawMascotCosmos(mascotTilt);
+    }
 
     requestAnimationFrame(() => {
       requestAnimationFrame(() => {
@@ -505,183 +497,260 @@ function revealSections() {
   document.querySelectorAll('.intro, .content-section').forEach((section) => observer.observe(section));
 }
 
-const mascotTilt = {
-  currentHoloX: 0,
-  currentHoloY: 0,
-  currentX: 0,
-  currentY: 0,
-  targetHoloX: 0,
-  targetHoloY: 0,
-  targetX: 0,
-  targetY: 0,
-};
+// Work in the original mascot's coordinates, independent of CSS size and tilt.
+const foilWidth = 343;
+const foilHeight = 287;
 
-function updateMascotCosmos(pointerX, pointerY) {
-  const distanceFromCenter = Math.hypot(pointerX - 0.5, pointerY - 0.5);
-
-  mascotTilt.targetHoloX = (pointerX - 0.5) * 2;
-  mascotTilt.targetHoloY = (pointerY - 0.5) * 2;
-  mascotHolo.style.setProperty('--holo-brightness', `${(1.14 + distanceFromCenter * 0.28).toFixed(2)}`);
+function collectCosmosDots(pixels, width, height, start) {
+  const dots = [start];
+  pixels[start * 4 + 3] = 0;
+  // Dots on the same shape are two to three samples apart.
+  for (const dot of dots) {
+    const x = dot % width;
+    const y = Math.floor(dot / width);
+    for (let dy = -3; dy <= 3; dy++) {
+      if (y + dy < 0 || y + dy >= height) continue;
+      for (let dx = -3; dx <= 3; dx++) {
+        if (x + dx < 0 || x + dx >= width || dx * dx + dy * dy > 10) continue;
+        const next = dot + dx + dy * width;
+        if (!pixels[next * 4 + 3]) continue;
+        pixels[next * 4 + 3] = 0;
+        dots.push(next);
+      }
+    }
+  }
+  return dots;
 }
 
-function drawMascotCosmos() {
-  if (!mascotCosmos || !cosmosTextureReady) return;
+// The mask is made of six-pixel dots. Sample each once, then join neighbouring
+// dots so a planet or a spiral catches the light as a single piece of foil.
+function readCosmosPrint(texture) {
+  const scale = 1.05 + Math.random() * 0.2;
+  const canvas = document.createElement('canvas');
+  const width = canvas.width = Math.ceil(foilWidth / scale);
+  const height = canvas.height = Math.ceil(foilHeight / scale);
+  const ctx = canvas.getContext('2d');
+  const left = Math.floor(Math.random() * (texture.naturalWidth - width * 6));
+  const top = Math.floor(Math.random() * (texture.naturalHeight - height * 6));
+  if (Math.random() < 0.5) ctx.transform(-1, 0, 0, 1, width, 0);
+  if (Math.random() < 0.5) ctx.transform(1, 0, 0, -1, 0, height);
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(texture, left, top, width * 6, height * 6, 0, 0, width, height);
+  const pixels = ctx.getImageData(0, 0, width, height).data;
+  const shapes = [];
 
-  const bounds = mascotHolo.getBoundingClientRect();
-  const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
-  const width = Math.max(1, Math.round(bounds.width * pixelRatio));
-  const height = Math.max(1, Math.round(bounds.height * pixelRatio));
-
-  if (mascotCosmos.width !== width || mascotCosmos.height !== height) {
-    mascotCosmos.width = width;
-    mascotCosmos.height = height;
+  for (let i = 0; i < width * height; i++) {
+    if (!pixels[i * 4 + 3]) continue;
+    const dots = collectCosmosDots(pixels, width, height, i);
+    const path = new Path2D();
+    const size = dots.length === 1 ? 2 + Math.random() * 1.6 : scale * 1.65;
+    let cx = 0;
+    let cy = 0;
+    for (const dot of dots) {
+      const x = (dot % width + 0.5) * scale;
+      const y = (Math.floor(dot / width) + 0.5) * scale;
+      path.rect(x - size / 2, y - size / 2, size, size);
+      cx += x;
+      cy += y;
+    }
+    shapes.push({ x: cx / dots.length, y: cy / dots.length, path, large: dots.length > 5 });
   }
-
-  const context = mascotCosmos.getContext('2d');
-
-  if (!cosmosMask || cosmosMask.width !== width || cosmosMask.height !== height) {
-    const maskCanvas = document.createElement('canvas');
-    maskCanvas.width = width;
-    maskCanvas.height = height;
-    const maskContext = maskCanvas.getContext('2d');
-    const patternWidth = width * 1.45;
-    const patternHeight = patternWidth * (cosmosTexture.height / cosmosTexture.width);
-
-    maskContext.drawImage(cosmosTexture, (width - patternWidth) / 2, (height - patternHeight) / 2, patternWidth, patternHeight);
-    cosmosMask = maskContext.getImageData(0, 0, width, height);
-  }
-
-  const viewX = -mascotTilt.currentHoloX;
-  const viewY = -mascotTilt.currentHoloY;
-  const viewLength = Math.max(1, Math.hypot(viewX, viewY, 0.72));
-  const output = context.createImageData(width, height);
-  const time = performance.now() / 1000;
-
-  for (let pixel = 0; pixel < cosmosMask.data.length; pixel += 4) {
-    const alpha = cosmosMask.data[pixel + 3];
-
-    if (alpha === 0) continue;
-
-    const point = pixel / 4;
-    const x = point % width;
-    const y = Math.floor(point / width);
-    const cellX = Math.floor(x / (7 * pixelRatio));
-    const cellY = Math.floor(y / (7 * pixelRatio));
-    const seed = Math.sin(cellX * 127.1 + cellY * 311.7) * 43758.5453;
-    const random = seed - Math.floor(seed);
-    const direction = random * Math.PI * 2;
-    const normalX = Math.cos(direction) * 0.72;
-    const normalY = Math.sin(direction) * 0.72;
-    const sparkle = Math.max(0, (normalX * viewX + normalY * viewY + 0.72) / viewLength);
-    const intensity = 0.16 + Math.pow(sparkle, 5) * (0.7 + Math.sin(time * 4 + random * 20) * 0.12);
-    const hue = 185 + random * 150 + (viewX - viewY) * 25;
-    const red = Math.round(128 + 127 * Math.sin((hue + 0) * Math.PI / 180));
-    const green = Math.round(128 + 127 * Math.sin((hue + 120) * Math.PI / 180));
-    const blue = Math.round(128 + 127 * Math.sin((hue + 240) * Math.PI / 180));
-
-    output.data[pixel] = Math.round(red * intensity + 255 * sparkle * 0.28);
-    output.data[pixel + 1] = Math.round(green * intensity + 255 * sparkle * 0.28);
-    output.data[pixel + 2] = Math.round(blue * intensity + 255 * sparkle * 0.28);
-    output.data[pixel + 3] = Math.round(alpha * Math.min(1, 0.24 + intensity));
-  }
-
-  context.putImageData(output, 0, 0);
+  return shapes;
 }
 
-function renderMascotTilt() {
-  const easing = 0.08;
+function createFacet(shape) {
+  const angle = Math.random() * Math.PI;
+  return {
+    ...shape,
+    nx: Math.cos(angle),
+    ny: Math.sin(angle),
+    offset: (Math.random() * 2 - 1) * (shape.large ? 0.75 : 1),
+    width: (shape.large ? 0.31 : 0.22) + Math.random() * 0.16,
+    tint: Math.floor(Math.random() * 4),
+  };
+}
 
-  mascotTilt.currentX += (mascotTilt.targetX - mascotTilt.currentX) * easing;
-  mascotTilt.currentY += (mascotTilt.targetY - mascotTilt.currentY) * easing;
-  mascotTilt.currentHoloX += (mascotTilt.targetHoloX - mascotTilt.currentHoloX) * easing;
-  mascotTilt.currentHoloY += (mascotTilt.targetHoloY - mascotTilt.currentHoloY) * easing;
-  mascotHolo.style.setProperty('--mascot-rotate-x', `${mascotTilt.currentX.toFixed(3)}deg`);
-  mascotHolo.style.setProperty('--mascot-rotate-y', `${mascotTilt.currentY.toFixed(3)}deg`);
-  mascotHolo.style.setProperty('--holo-color-x', `${(50 + mascotTilt.currentHoloX * 50).toFixed(2)}%`);
-  mascotHolo.style.setProperty('--holo-color-y', `${(50 + mascotTilt.currentHoloY * 50).toFixed(2)}%`);
-  const tiltDistance = Math.min(1, Math.hypot(mascotTilt.currentHoloX, mascotTilt.currentHoloY));
-  const lightX = 50 - mascotTilt.currentHoloX * 32;
-  const lightY = 50 - mascotTilt.currentHoloY * 32;
-  const surfaceBrightness = 1.015 + tiltDistance * 0.085;
-  mascotHolo.style.setProperty('--holo-light-x', `${lightX.toFixed(2)}%`);
-  mascotHolo.style.setProperty('--holo-light-y', `${lightY.toFixed(2)}%`);
-  mascotHolo.style.setProperty('--mascot-surface-brightness', surfaceBrightness.toFixed(3));
-  mascotHolo.style.setProperty('--holo-hue', `${Math.round(mascotTilt.currentHoloX * 21 - mascotTilt.currentHoloY * 12)}deg`);
-  drawMascotCosmos();
-
-  if (mascotHolo.classList.contains('is-hovered') || Math.abs(mascotTilt.targetX - mascotTilt.currentX) > 0.01 || Math.abs(mascotTilt.targetY - mascotTilt.currentY) > 0.01 || Math.abs(mascotTilt.targetHoloX - mascotTilt.currentHoloX) > 0.01 || Math.abs(mascotTilt.targetHoloY - mascotTilt.currentHoloY) > 0.01) {
-    mascotTiltFrame = requestAnimationFrame(renderMascotTilt);
-    return;
+function createCosmosPattern() {
+  const shapes = [];
+  for (let i = 0; i < 540; i++) {
+    const x = 55 + Math.random() * 246;
+    const y = 14 + Math.random() * 258;
+    const size = 1.4 + Math.random() ** 4 * 2.4;
+    const path = new Path2D();
+    path.rect(x - size / 2, y - size / 2, size, size);
+    shapes.push({ x, y, path });
   }
 
+  // Keep the fine grain visible even while the texture is loading.
+  const flecks = shapes.map(createFacet);
+  const texture = new Image();
+  texture.onload = () => {
+    try {
+      flecks.push(...readCosmosPrint(texture).map(createFacet));
+    } catch (error) {
+      // Some browsers block canvas pixel reads when opened via file://.
+      if (error.name !== 'SecurityError') throw error;
+      return;
+    }
+    if (mascotHolo.classList.contains('is-hovered')) drawMascotCosmos(mascotTilt);
+  };
+  texture.src = 'assets/holo-alpha.png';
+  return flecks;
+}
+
+function getFoilLight({ x: tiltX, y: tiltY }) {
+  // The reflection tightens and brightens as the surface faces the upper-left light.
+  const alignment = Math.exp(-((tiltX + 0.22) ** 2 + (tiltY + 0.26) ** 2) / 0.3);
+  const angle = 0.54 + tiltX * 0.42 - tiltY * 0.32;
+  return {
+    // Reflect toward the raised edge, opposite the pointer, within the printed area.
+    x: foilWidth * (0.5 - tiltX * 0.4),
+    y: foilHeight * (0.5 - tiltY * 0.5),
+    nx: Math.cos(angle),
+    ny: Math.sin(angle),
+    width: 134 - 36 * alignment,
+    length: 184 - 34 * alignment,
+    strength: 0.7 + 0.3 * alignment,
+    // Keep the tint bounded even when tilting all the way into a corner.
+    tint: Math.tanh(tiltX * 1.9 - tiltY * 1.1),
+  };
+}
+
+function drawFoilSurface(ctx, light, dark) {
+  ctx.clearRect(0, 0, foilWidth, foilHeight);
+  ctx.save();
+  const dx = light.width * light.nx;
+  const dy = light.width * light.ny;
+  const sheen = ctx.createLinearGradient(light.x - dx, light.y - dy, light.x + dx, light.y + dy);
+  const hue = dark ? 40 + light.tint * 6 : 210 + light.tint * 17;
+  const left = dark ? `${hue - 7} 47% 49%` : `${hue + 17} 38% 48%`;
+  const center = dark ? `${hue} 100% 69%` : `${hue} 60% 60%`;
+  const right = dark ? `${hue - 4} 65% 64%` : `${hue - 8} 49% 44%`;
+  sheen.addColorStop(0, `hsl(${left} / 0)`);
+  sheen.addColorStop(0.28, `hsl(${left} / ${dark ? 0.15 : 0.16})`);
+  sheen.addColorStop(0.5, `hsl(${center} / ${dark ? 0.43 : 0.39})`);
+  sheen.addColorStop(0.7, `hsl(${right} / ${dark ? 0.14 : 0.17})`);
+  sheen.addColorStop(1, `hsl(${right} / 0)`);
+  ctx.fillStyle = sheen;
+  ctx.globalAlpha = light.strength;
+  ctx.fillRect(0, 0, foilWidth, foilHeight);
+
+  // Fade along the reflection too, so movement parallel to the band stays visible.
+  const tx = -light.ny * light.length;
+  const ty = light.nx * light.length;
+  const falloff = ctx.createLinearGradient(light.x - tx, light.y - ty, light.x + tx, light.y + ty);
+  falloff.addColorStop(0, 'transparent');
+  falloff.addColorStop(0.5, 'black');
+  falloff.addColorStop(1, 'transparent');
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = 'destination-in';
+  ctx.fillStyle = falloff;
+  ctx.fillRect(0, 0, foilWidth, foilHeight);
+  ctx.restore();
+}
+
+function createCosmosRenderer() {
+  const ctx = mascotCosmos.getContext('2d');
+  mascotCosmos.width = foilWidth * 2;
+  mascotCosmos.height = foilHeight * 2;
+  ctx.scale(2, 2);
+
+  const flecks = createCosmosPattern();
+  const blueFoil = ['#69c5df', '#8ba5ec', '#98e2e2', '#b2d8fa'];
+  const ivoryFoil = ['#b58953', '#cf9d4c', '#ac9076', '#e3b067'];
+
+  return (tilt) => {
+    const dark = document.documentElement.dataset.theme === 'dark';
+    const palette = dark ? ivoryFoil : blueFoil;
+    const light = getFoilLight(tilt);
+    drawFoilSurface(ctx, light, dark);
+
+    for (const { x, y, path, nx, ny, offset, width, tint } of flecks) {
+      // Project the changing view onto each facet. Outside its narrow cone it goes dark.
+      const distance = Math.abs(nx * tilt.x + ny * tilt.y - offset) / width;
+      if (distance >= 1) continue;
+
+      const flash = (1 - distance * distance) ** 2;
+      const dx = x - light.x;
+      const dy = y - light.y;
+      const across = (dx * light.nx + dy * light.ny) / light.width;
+      const along = (dy * light.nx - dx * light.ny) / light.length;
+      const illumination = light.strength * Math.exp(-2.4 * across * across) * Math.max(0, 1 - Math.abs(along));
+      ctx.globalAlpha = flash * (0.14 + 0.86 * illumination);
+      ctx.fillStyle = palette[tint];
+
+      ctx.fill(path);
+    }
+    ctx.globalAlpha = 1;
+  };
+}
+
+let drawMascotCosmos;
+let mascotTiltFrame;
+let mascotTouchTimer;
+let previousTiltTime;
+const mascotTilt = { x: 0, y: 0, targetX: 0, targetY: 0 };
+
+function renderMascotTilt(time) {
   mascotTiltFrame = undefined;
+  const elapsed = previousTiltTime === undefined ? 16 : time - previousTiltTime;
+  const easing = reduceShineMotion.matches ? 1 : 1 - Math.exp(-elapsed / 100);
+  const tilt = mascotTilt;
+  tilt.x += (tilt.targetX - tilt.x) * easing;
+  tilt.y += (tilt.targetY - tilt.y) * easing;
+
+  if (Math.abs(tilt.targetX - tilt.x) + Math.abs(tilt.targetY - tilt.y) > 0.001) {
+    previousTiltTime = time;
+    mascotTiltFrame = requestAnimationFrame(renderMascotTilt);
+  } else {
+    previousTiltTime = undefined;
+    tilt.x = tilt.targetX;
+    tilt.y = tilt.targetY;
+  }
+
+  // Increase the physical rotation without speeding up the foil's colour changes.
+  const transform = `perspective(20rem) rotateX(${-tilt.y * 20}deg) rotateY(${tilt.x * 20}deg)`;
+  mascotHolo.style.setProperty('--mascot-tilt', tilt.x || tilt.y ? transform : 'none');
+  drawMascotCosmos(tilt);
 }
 
-function updateMascotTilt() {
+function setMascotTilt(x, y) {
+  // A shorter tilt keeps neighbouring pointer positions on the same reflection.
+  const range = reduceShineMotion.matches ? 0 : 0.6;
+  mascotTilt.targetX = x * range;
+  mascotTilt.targetY = y * range;
   if (!mascotTiltFrame) mascotTiltFrame = requestAnimationFrame(renderMascotTilt);
 }
 
 function resetMascotTilt() {
-  mascotTilt.targetHoloX = 0;
-  mascotTilt.targetHoloY = 0;
-  mascotTilt.targetX = 0;
-  mascotTilt.targetY = 0;
-  mascotHolo.classList.remove('is-hovered');
-  mascotHolo.style.setProperty('--holo-brightness', '1');
-  mascotHolo.style.setProperty('--mascot-surface-brightness', '1');
-  updateMascotTilt();
-}
-
-mascotHolo.addEventListener('pointermove', (event) => {
-  if (event.pointerType !== 'mouse') return;
-
-  const bounds = mascotHolo.getBoundingClientRect();
-  const pointerX = Math.max(0, Math.min(1, (event.clientX - bounds.left) / bounds.width));
-  const pointerY = Math.max(0, Math.min(1, (event.clientY - bounds.top) / bounds.height));
-
-  mascotTilt.targetX = (0.5 - pointerY) * 18;
-  mascotTilt.targetY = (pointerX - 0.5) * 18;
-  mascotHolo.style.setProperty('--holo-x', `${pointerX * 100}%`);
-  mascotHolo.style.setProperty('--holo-y', `${pointerY * 100}%`);
-  mascotHolo.classList.add('is-hovered');
-  updateMascotCosmos(pointerX, pointerY);
-  updateMascotTilt();
-});
-
-mascotHolo.addEventListener('pointerleave', () => {
-  resetMascotTilt();
-});
-function activateMascotHolo(event) {
-  const bounds = mascotHolo.getBoundingClientRect();
-  const pointerX = Math.max(0, Math.min(1, (event.clientX - bounds.left) / bounds.width));
-  const pointerY = Math.max(0, Math.min(1, (event.clientY - bounds.top) / bounds.height));
-
-  mascotTilt.targetX = (0.5 - pointerY) * 18;
-  mascotTilt.targetY = (pointerX - 0.5) * 18;
-  mascotHolo.classList.add('is-hovered');
-  updateMascotCosmos(pointerX, pointerY);
-  updateMascotTilt();
+  if (!mascotHolo.classList.contains('is-hovered')) return;
 
   window.clearTimeout(mascotTouchTimer);
-  mascotTouchTimer = window.setTimeout(resetMascotTilt, 2_500);
+  mascotHolo.classList.remove('is-hovered');
+  setMascotTilt(0, 0);
 }
 
-mascotHolo.addEventListener('pointerdown', (event) => {
-  if (event.pointerType === 'mouse') return;
+function activateMascotHolo(event) {
+  const bounds = mascotHolo.getBoundingClientRect();
+  const x = Math.max(0, Math.min(1, (event.clientX - bounds.left) / bounds.width));
+  const y = Math.max(0, Math.min(1, (event.clientY - bounds.top) / bounds.height));
+  drawMascotCosmos ??= createCosmosRenderer();
+  mascotHolo.classList.add('is-hovered');
+  setMascotTilt(2 * x - 1, 2 * y - 1);
 
-  activateMascotHolo(event);
-});
-mascotHolo.addEventListener('click', (event) => {
-  if (!window.matchMedia('(hover: none)').matches) return;
+  window.clearTimeout(mascotTouchTimer);
+  if (event.pointerType !== 'mouse') {
+    mascotTouchTimer = window.setTimeout(resetMascotTilt, 2_500);
+  }
+}
 
-  activateMascotHolo(event);
+mascotHolo.addEventListener('pointerdown', activateMascotHolo);
+mascotHolo.addEventListener('pointermove', activateMascotHolo);
+mascotHolo.addEventListener('pointerleave', (event) => {
+  if (event.pointerType === 'mouse') resetMascotTilt();
 });
-mascotHolo.addEventListener('pointercancel', () => {
-  resetMascotTilt();
-});
-window.addEventListener('blur', () => {
-  resetMascotTilt();
-});
+mascotHolo.addEventListener('pointercancel', resetMascotTilt);
+window.addEventListener('blur', resetMascotTilt);
 
 window.addEventListener('scroll', () => {
   updateScrollProgress();
@@ -822,13 +891,12 @@ function shakeRandomLetters() {
     shakenLetter.style.setProperty('--shake-y', `${(Math.random() - 0.5) * 0.08}em`);
     shakenLetter.style.setProperty('--shake-x-alt', `${(Math.random() - 0.5) * 0.1}em`);
     shakenLetter.style.setProperty('--shake-y-alt', `${(Math.random() - 0.5) * 0.08}em`);
-    shakenLetter.style.setProperty('--shake-rotation', `${(Math.random() - 0.5) * 1.6}deg`);
-    shakenLetter.style.setProperty('--shake-rotation-alt', `${(Math.random() - 0.5) * 1.6}deg`);
     shakenLetter.style.setProperty('--shake-x-end', `${(Math.random() - 0.5) * 0.07}em`);
     shakenLetter.style.setProperty('--shake-y-end', `${(Math.random() - 0.5) * 0.06}em`);
-    shakenLetter.style.setProperty('--shake-rotation-end', `${(Math.random() - 0.5) * 1.1}deg`);
     shakenLetter.addEventListener('animationend', () => {
+      const parent = shakenLetter.parentNode;
       shakenLetter.replaceWith(shakenLetter.textContent);
+      parent?.normalize();
     }, { once: true });
     textNode.replaceWith(
       characters.slice(0, characterIndex).join(''),
@@ -862,9 +930,11 @@ function createAgeUnit(
   const shouldAnimate = index >= rainbowStartIndex;
 
   unit.className = 'age-unit';
+  // Reserve two digits and the plural label even during the letter wave.
+  unit.style.inlineSize = `${formatUnit(10, label).length}ch`;
 
   if (!shouldAnimate) {
-    unit.textContent = `${valueText}${labelText}`;
+    unit.textContent = formatUnit(value, label);
     return { unit, rainbowIndex };
   }
 
@@ -1068,10 +1138,9 @@ updateAge();
 setInterval(updateAge, 1_000);
 scheduleRandomShake();
 
-const reduceShineMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-
 reduceShineMotion.addEventListener('change', () => {
   if (reduceShineMotion.matches) {
+    if (drawMascotCosmos) setMascotTilt(0, 0);
     document.querySelectorAll('.accent-note, .birthday-age').forEach((element) => {
       element.style.removeProperty('--shine-x');
     });

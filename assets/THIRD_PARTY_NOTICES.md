@@ -1,6 +1,6 @@
 # Third-party asset notices
 
-`holo-mask.png` is adapted from `Assets/Textures/HoloMask.png` in
+`holo-mask.png` and `holo-alpha.png` are adapted from `Assets/Textures/HoloMask.png` in
 [daniel-ilett/shaders-holo-card](https://github.com/daniel-ilett/shaders-holo-card),
 copyright (c) 2024 Daniel Ilett, licensed under the MIT License.
 
