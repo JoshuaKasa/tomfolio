@@ -947,6 +947,20 @@ h1 {
   z-index: 2;
 }
 
+.beetle-cursor {
+  position: fixed;
+  inset: 0 auto auto 0;
+  z-index: 23;
+  pointer-events: none;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 22%));
+}
+
+.is-corroding,
+.is-corroding * {
+  cursor: none !important;
+}
+
 .beetle:focus-visible {
   outline: none;
   filter: drop-shadow(0 0 3px var(--accent));

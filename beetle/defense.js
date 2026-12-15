@@ -103,6 +103,20 @@ class BeetlePlume {
     }
   }
 
+  touches(x, y) {
+    // Test the pointer in the same rotated space as the visible droplets.
+    const dx = x - this.x;
+    const dy = y - this.y;
+    const along = dx * this.cos + dy * this.sin;
+    const across = dy * this.cos - dx * this.sin;
+    return this.particles.some(p => {
+      if (p.opacity < 0.16) return false;
+      const rx = p.size * 0.45 + 4;
+      const ry = p.drop ? rx : rx * 0.63;
+      return ((along - p.x) / rx) ** 2 + ((across - p.y) / ry) ** 2 <= 1;
+    });
+  }
+
   advance(dt) {
     this.time += dt;
     let active = false;

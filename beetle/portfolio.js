@@ -16,6 +16,7 @@
 
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const pet = new BeetlePet();
+  const cursor = new BeetleCursor();
   const { pitch } = beetleSprite;
   let visible = false;
   let zoom = 0;
@@ -70,7 +71,10 @@
     const rect = trail.getBoundingClientRect();
     // Measure the layout width before the warning's temporary scale.
     zoom = rect.width ? parseFloat(getComputedStyle(canvas).width) / canvas.width : 0;
-    if (!zoom) return;
+    if (!zoom) {
+      cursor.reset();
+      return;
+    }
     const spawn = !pet.home;
     pet.setSpace(innerWidth / zoom, innerHeight / zoom, {
       x: (rect.left + rect.width / 2 - innerWidth / 2) / zoom,
@@ -85,7 +89,7 @@
 
   function playing() {
     if (!visible || document.hidden || !zoom) return false;
-    if (pet.plumes.length) return true;
+    if (pet.plumes.length || cursor.active) return true;
     if (press) return !!swing && !reducedMotion.matches;
     return !reducedMotion.matches || !!pet.defense || pet.fleeTime > 0;
   }
@@ -97,6 +101,9 @@
       if (swing && !reducedMotion.matches) swing.advance(press, dt);
       else if (!press && (!reducedMotion.matches || pet.defense || pet.fleeTime > 0)) pet.tick(dt);
       draw();
+      if (!reducedMotion.matches && (cursor.active || pet.plumes.length)) {
+        cursor.update(now, pet.plumes, zoom);
+      }
       previous = now;
     }
     if (playing()) frame = requestAnimationFrame(animate);
@@ -104,6 +111,7 @@
 
   function syncPlayback() {
     cancelAnimationFrame(frame);
+    if (!visible || document.hidden || reducedMotion.matches) cursor.reset();
     previous = performance.now();
     if (playing()) frame = requestAnimationFrame(animate);
   }
@@ -123,6 +131,8 @@
     if (press || !event.isPrimary || event.button !== 0) return;
     // Keep focus for keyboard navigation when the beetle is clicked or dragged.
     event.preventDefault();
+    if (event.pointerType === 'mouse') cursor.move(event);
+    else cursor.reset();
     button.setPointerCapture(event.pointerId);
     dragged = false;
     press = { ...point(event), id: event.pointerId, timer: setTimeout(lift, 180) };
@@ -165,11 +175,16 @@
     if (press || (dragged && event.detail)) return;
     const hit = event.detail ? point(event) : { x: pet.position.x, y: pet.position.y * pitch };
     pet.startle(hit.x - pet.position.x, hit.y / pitch - pet.position.y);
+    if (!event.detail) cursor.reset();
     syncPlayback();
   }
 
   function trackPointer(event) {
-    if (!pet.defense?.aiming || press || !event.isPrimary || !zoom) return;
+    if (!event.isPrimary || !zoom) return;
+    if (event.pointerType === 'mouse' && (pet.defense || pet.plumes.length || cursor.active)) {
+      cursor.move(event);
+    }
+    if (!pet.defense?.aiming || press) return;
     const target = point(event);
     pet.defense.track(target.x - pet.position.x, target.y / pitch - pet.position.y);
   }
@@ -191,7 +206,11 @@
     button.addEventListener('click', startle);
     button.addEventListener('contextmenu', event => event.preventDefault());
     window.addEventListener('pointermove', trackPointer, { passive: true });
-    window.addEventListener('blur', release);
+    document.documentElement.addEventListener('pointerleave', () => cursor.reset());
+    window.addEventListener('blur', () => {
+      cursor.reset();
+      release();
+    });
     document.addEventListener('visibilitychange', syncPlayback);
     reducedMotion.addEventListener('change', () => {
       if (reducedMotion.matches && pet.home && pet.outside) {
