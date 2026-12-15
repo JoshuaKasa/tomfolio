@@ -1268,118 +1268,253 @@ h2 {
   color: var(--paper);
 }
 
-.career-timeline {
-  display: grid;
-  gap: 1.15rem;
-  margin: 1.15rem 0 1.4rem 3rem;
+.job-title {
+  grid-column: 2 / -1;
+  margin-top: -0.5rem;
+  opacity: 0.72;
+}
+
+.employer .entry-detail {
   padding: 0;
-  list-style: none;
-  font-family: "Space Mono", "Courier New", monospace;
-  font-size: 0.74rem;
-  line-height: 1.5;
 }
 
-.career-timeline__role {
-  position: relative;
-  display: grid;
-  grid-template-columns: 0.5rem minmax(0, 1fr);
-  gap: 1rem;
-}
-
-.career-timeline__role:not(:last-child)::before {
-  position: absolute;
-  top: 0.5rem;
-  bottom: -1.65rem;
-  left: calc(0.25rem - 0.5px);
-  width: 1px;
-  background: color-mix(in srgb, var(--accent) 50%, transparent);
-  transform-origin: bottom;
-  content: "";
-}
-
-.career-timeline__node {
-  position: relative;
-  z-index: 1;
-  width: 0.5rem;
-  height: 0.5rem;
-  margin-top: 0.25rem;
-  border: 1px solid color-mix(in srgb, var(--ink) 50%, var(--paper));
-  background: var(--paper);
-  transition: transform 220ms ease, border-color 220ms ease;
-}
-
-.career-timeline__role--current .career-timeline__node {
-  border-color: var(--accent);
-  background: var(--accent);
-}
-
-.career-timeline__copy {
-  transition: transform 220ms ease;
-}
-
-.career-timeline__title {
-  background: linear-gradient(var(--accent), var(--accent)) left bottom / 0 1px no-repeat;
-  transition: background-size 240ms ease;
-}
-
-.career-timeline__status {
-  display: block;
-  margin-bottom: 0.25rem;
-  font-size: 0.6rem;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
-  opacity: 0.6;
-}
-
-.career-timeline__role--current .career-timeline__status {
-  color: var(--accent);
+.entry-item.employer.is-open .entry-detail {
+  padding: 0;
   opacity: 1;
 }
 
-.career-timeline__role:hover .career-timeline__node {
-  border-color: var(--accent);
-  transform: rotate(45deg);
+/* Let the pass hang below the open entry without moving the next one. */
+.employer.is-open .entry-detail:has(.is-stretched) {
+  position: relative;
+  z-index: 1;
+  overflow: visible;
+  clip-path: inset(0 -1rem -10rem);
 }
 
-.career-timeline__role:hover .career-timeline__copy {
-  transform: translateX(0.2rem);
+.portfolio:has(.employer.is-open) .employer:not(.is-open, :hover) {
+  opacity: 0.72;
 }
 
-.career-timeline__role:hover .career-timeline__title {
-  background-size: 100% 1px;
+.job-detail {
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 21rem;
+  align-items: start;
+  gap: 1rem;
 }
 
-.js-enhanced .content-section:not(.is-visible) .career-timeline__role::before {
-  transform: scaleY(0);
+.job-copy {
+  margin: 1.4rem 0 1.4rem 0.7rem;
 }
 
-.js-enhanced .content-section:not(.is-visible) .career-timeline__copy,
-.js-enhanced .content-section:not(.is-visible) .career-timeline__node {
+.job-copy:has(.job-history li:only-child) {
+  align-self: center;
+}
+
+.job-history {
+  position: relative;
+  isolation: isolate;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.job-history:has(li + li)::before {
+  content: "Roles";
+  display: block;
+  margin-bottom: 0.45rem;
+  font-size: 0.64rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.job-history li:only-child button {
+  display: none;
+}
+
+.job-history button {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0.52rem 0.72rem;
+  background: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  font-size: 0.78rem;
+  line-height: 1.4;
+  text-align: left;
+  text-wrap: balance;
+  cursor: pointer;
+  transition: background-color 160ms ease;
+}
+
+.job-history button[aria-pressed="false"]:hover {
+  background-color: color-mix(in srgb, var(--ink) 5%, transparent);
+}
+
+.job-highlight {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  transform-origin: top;
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  border-left: 2px solid var(--accent);
+  pointer-events: none;
+}
+
+.job-period {
+  display: block;
+  font-size: 0.64rem;
+  margin-top: 0.18rem;
+  opacity: 0.75;
+}
+
+.job-descriptions {
+  position: relative;
+  overflow: hidden;
+  margin-top: 1rem;
+}
+
+.job-history p,
+.job-descriptions p {
+  opacity: 0.85;
+}
+
+.job-descriptions p {
+  transition: opacity 220ms ease 100ms, transform 280ms ease 100ms;
+}
+
+.job-descriptions p[aria-hidden="true"] {
+  position: absolute;
+  inset: 0 0 auto;
+  visibility: hidden;
   opacity: 0;
+  transform: translateY(0.35rem);
+  transition: opacity 110ms ease, transform 0s 110ms, visibility 0s 110ms;
 }
 
-.js-enhanced .is-visible .career-timeline__role::before {
-  animation: career-path-arrival 650ms ease-out 350ms both;
+/* The strap and the pass rotate about separate pivots. */
+.work-pass {
+  position: relative;
+  height: 16rem;
+  perspective: 44rem;
+  user-select: none;
 }
 
-.js-enhanced .is-visible .career-timeline__copy,
-.js-enhanced .is-visible .career-timeline__node {
-  animation: career-role-arrival 500ms ease-out 650ms backwards;
+.work-pass__strap {
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  top: -0.5rem;
+  width: 1.2rem;
+  height: 5.15rem;
+  margin-left: -0.6rem;
+  transform-origin: 50% 0.5rem;
+  pointer-events: none;
 }
 
-.js-enhanced .is-visible .career-timeline__role:last-child .career-timeline__copy,
-.js-enhanced .is-visible .career-timeline__role:last-child .career-timeline__node {
-  animation-delay: 150ms;
+.work-pass__strap::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 calc(-1 * var(--extension, 0px));
+  border-radius: 0 0 2px 2px;
+  background:
+    radial-gradient(circle at 50% calc(100% - 0.45rem), #fff 1px, #aaa89e 2px, #414654 3px, transparent 4px),
+    repeating-linear-gradient(45deg, #fff1 0 1px, transparent 1px 3px),
+    linear-gradient(90deg, #172848, #334666, #172848);
+  box-shadow: inset 1px 0 #ffffff35, inset -1px 0 #ffffff35, 0 1px 2px #17284870;
 }
 
-@keyframes career-path-arrival {
-  from { transform: scaleY(0); }
-  to { transform: scaleY(1); }
+.work-pass__card {
+  position: absolute;
+  top: 3.5rem;
+  left: 50%;
+  width: 16.25rem;
+  height: 10rem;
+  margin-left: -8.125rem;
+  padding: 2rem 6.1rem 0 1rem;
+  color: #172848;
+  border-radius: 0.65rem;
+  background: linear-gradient(155deg, #fffdfa, #edeae2);
+  box-shadow: inset 0 1px 2px #fff, 0 1px 0 #c4bfb4, 0 2px 3px #1424412b, 0 9px 16px -6px #14244140;
+  transform-origin: 50% 1.15rem;
 }
 
-@keyframes career-role-arrival {
-  from { opacity: 0; transform: translateY(0.4rem); }
-  to { opacity: 1; transform: translateY(0); }
+.work-pass__card::before {
+  position: absolute;
+  top: 1rem;
+  left: 50%;
+  translate: -50% 0;
+  width: 1.92rem;
+  height: 0.3rem;
+  border-radius: 1rem;
+  background: #192641;
+  box-shadow: inset 0 1px 2px #000b, 0 1px white;
+  content: "";
+}
+
+.work-pass__photo {
+  position: absolute;
+  top: 2rem;
+  right: 0.91rem;
+  width: 4.65rem;
+  height: 5.2rem;
+  overflow: hidden;
+  border-radius: 0.15rem;
+  background: #d5dadf;
+}
+
+.work-pass__photo img {
+  position: absolute;
+  bottom: -0.05rem;
+  width: 112%;
+  left: -6%;
+}
+
+.work-pass__company,
+.work-pass__period {
+  font: 0.59rem/1.35 "Space Mono", monospace;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.work-pass__name {
+  margin: 0.28rem 0 0.35rem;
+  font: 600 1.49rem/1.1 Arial, sans-serif;
+  letter-spacing: -0.045em;
+}
+
+.work-pass__role {
+  font: 0.615rem/1.32 "Space Mono", monospace;
+  text-wrap: balance;
+}
+
+.work-pass__period {
+  position: absolute;
+  inset: auto 0.9rem 0.83rem 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.work-pass__period::before {
+  content: "";
+  width: 8.5rem;
+  height: 1rem;
+  background: repeating-linear-gradient(to right, #192941 0 2px, transparent 2px 4px, #192941 4px 5px,
+    transparent 5px 6px, #192941 6px 9px, transparent 9px 11px, #192941 11px 12px, transparent 12px 15px);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .work-pass__card {
+    cursor: grab;
+    touch-action: pinch-zoom;
+  }
+
+  .work-pass__card:active {
+    cursor: grabbing;
+  }
 }
 
 .entry-detail {
@@ -1517,6 +1652,21 @@ h2 {
   }
 }
 
+@media (max-width: 640px) {
+  .job-detail {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+
+  .job-copy {
+    margin: 0 0.7rem 1rem;
+  }
+
+  .work-pass {
+    grid-row: 1;
+  }
+}
+
 @media (max-width: 560px) {
   .music {
     top: 0;
@@ -1551,6 +1701,10 @@ h2 {
     width: min(100% - 2rem, 38rem);
   }
 
+  .scroll-progress {
+    right: 0.4rem;
+  }
+
   h1 {
     white-space: normal;
   }
@@ -1570,8 +1724,10 @@ h2 {
     overflow-wrap: anywhere;
   }
 
-  .career-timeline {
-    margin-left: 1.95rem;
+  .job-title {
+    margin-top: 0;
+    font-size: 0.7rem;
+    text-wrap: balance;
   }
 
   .jukebox__selector {
@@ -1615,10 +1771,6 @@ h2 {
     grid-row: span 2;
   }
 
-  .career-timeline {
-    margin-left: 1.6rem;
-  }
-
   .entry-year {
     grid-column: 2;
     justify-self: start;
@@ -1638,8 +1790,8 @@ h2 {
     gap: 0.7rem;
   }
 
-  .scroll-progress {
-    right: 0.55rem;
+  .music::before {
+    inset-inline: -0.675rem;
   }
 }
 

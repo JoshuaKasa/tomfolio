@@ -15,7 +15,7 @@
       href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Space+Mono:ital@0;1&display=swap"
       rel="stylesheet"
     >
-    <link rel="stylesheet" href="styles.css?v=music-2-beetle-8">
+    <link rel="stylesheet" href="styles.css?v=experience-6">
   </head>
   <body>
     <div class="cfg-background" id="cfg-background" aria-hidden="true"></div>
@@ -146,29 +146,32 @@
       <section class="content-section" aria-labelledby="experience-title">
         <h2 id="experience-title">Experience</h2>
         <ul class="entry-list">
-          <li class="entry-item">
+          <li class="entry-item employer">
             <button class="entry" type="button" aria-expanded="false" aria-controls="experience-one">
               <span class="entry-number">01 /</span>
               <span class="entry-name">Henry Schein One</span>
-              <span class="entry-year">2025 - now</span>
+              <span class="entry-year"></span>
+              <span class="job-title"></span>
             </button>
-            <ol class="career-timeline" aria-label="Roles at Henry Schein One, newest first">
-              <li class="career-timeline__role career-timeline__role--current">
-                <span class="career-timeline__node" aria-hidden="true"></span>
-                <span class="career-timeline__copy">
-                  <span class="career-timeline__status">Current role</span>
-                  <span class="career-timeline__title">Software Developer &amp; Reverse Engineer</span>
-                </span>
-              </li>
-              <li class="career-timeline__role">
-                <span class="career-timeline__node" aria-hidden="true"></span>
-                <span class="career-timeline__copy">
-                  <span class="career-timeline__status">Previously</span>
-                  <span class="career-timeline__title">Junior Integration Analyst &amp; IT Developer</span>
-                </span>
-              </li>
-            </ol>
-            <div class="entry-detail" id="experience-one" inert><p>I joined as a Junior Integration Analyst &amp; IT Developer and now work as a Software Developer &amp; Reverse Engineer in the dental software sector. My work spans application integrations, backend systems, reverse engineering, cloud migration, Active Directory administration, endpoint security and technical support.<a class="entry-link" href="https://www.henryscheinone.com/" target="_blank" rel="noopener noreferrer">Open↗</a></p></div>
+            <div class="entry-detail" id="experience-one" inert>
+              <div class="job-detail">
+                <div class="job-copy">
+                  <!-- Keep roles newest first. Add an end year when a role finishes. -->
+                  <ol class="job-history" aria-label="Roles at Henry Schein One">
+                    <li data-from="2027">
+                      <button type="button">Software Developer &amp; Reverse Engineer</button>
+                      <p>I reverse engineer the interfaces between dental applications and build tools that let them exchange data.</p>
+                    </li>
+                    <li data-from="2025" data-until="2027">
+                      <button type="button">Junior Integration Analyst &amp; IT Developer</button>
+                      <p>I helped dental software talk to other applications. Sometimes I had to reverse engineer one side of the conversation first.<br><br>
+                        I also worked on back-end systems, cloud migrations, Active Directory, endpoint security and technical support.</p>
+                    </li>
+                  </ol>
+                  <a class="entry-link" href="https://www.henryscheinone.com/" target="_blank" rel="noopener noreferrer">Henry Schein One ↗</a>
+                </div>
+              </div>
+            </div>
           </li>
         </ul>
       </section>
@@ -212,7 +215,20 @@
     <div class="birthday-bubble" id="birthday-bubble" role="tooltip" aria-hidden="true">
       Wish me a happy birthday!
     </div>
+    <template id="work-pass">
+      <div class="work-pass" aria-hidden="true">
+        <div class="work-pass__strap"></div>
+        <div class="work-pass__card">
+          <div class="work-pass__photo"><img src="assets/mascot.png" draggable="false" alt=""></div>
+          <div class="work-pass__company"></div>
+          <div class="work-pass__name">Tommaso</div>
+          <div class="work-pass__role"></div>
+          <div class="work-pass__period"></div>
+        </div>
+      </div>
+    </template>
     <script src="script.js?v=cosmos-print-1"></script>
+    <script src="experience.js?v=6"></script>
     <script defer src="beetle/sprite.js?v=5"></script>
     <script defer src="beetle/gait.js"></script>
     <script defer src="beetle/walker.js?v=3"></script>
