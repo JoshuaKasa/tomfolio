@@ -2,6 +2,22 @@
 .tools/
 tmp/
 
+# Only the beetle scripts and sprites used by the public portfolio.
+/beetle/*
+!/beetle/defense.js
+!/beetle/gait.js
+!/beetle/pet.js
+!/beetle/portfolio.js
+!/beetle/sprite.js
+!/beetle/walker.js
+!/beetle/anger.png
+!/beetle/body-stack.png
+!/beetle/body.png
+!/beetle/hanging.png
+!/beetle/parts.png
+!/beetle/spray.png
+!/beetle/vapor.png
+
 # Operating system files
 .DS_Store
 Thumbs.db

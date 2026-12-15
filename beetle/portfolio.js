@@ -1,0 +1,207 @@
+(() => {
+  const trail = document.querySelector('.beetle-trail');
+  const button = trail.querySelector('button');
+  const canvas = button.querySelector('canvas');
+  const sprayCanvas = trail.querySelector('.beetle-spray');
+  const ctx = canvas.getContext('2d');
+  const sprayCtx = sprayCanvas.getContext('2d');
+  const belly = new Image();
+  const mist = new Image();
+  const vapor = new Image();
+  const anger = new Image();
+  belly.src = new URL('hanging.png', document.currentScript.src);
+  mist.src = new URL('spray.png', document.currentScript.src);
+  vapor.src = new URL('vapor.png', document.currentScript.src);
+  anger.src = new URL('anger.png', document.currentScript.src);
+
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  const pet = new BeetlePet();
+  const { pitch } = beetleSprite;
+  let visible = false;
+  let zoom = 0;
+  let frame;
+  let previous;
+  let press;
+  let swing;
+  let dragged = false;
+
+  // Screen coordinates are relative to the viewport, while the two
+  // canvases are positioned relative to the centre of the right margin.
+  function point(event) {
+    return { x: (event.clientX - innerWidth / 2) / zoom, y: (event.clientY - innerHeight / 2) / zoom };
+  }
+
+  function place(x, y, scale = 1) {
+    const left = Math.round((x - pet.home.x) * zoom);
+    const top = Math.round((y - pet.home.y * pitch) * zoom);
+    button.style.transform = `translate(${left}px, ${top}px) scale(${scale})`;
+  }
+
+  function draw() {
+    if (swing) {
+      const offset = 1 - swing.leap;
+      place(press.x + swing.offsetX * offset, press.y + swing.offsetY * offset);
+      if (swing.takingOff) pet.paint(ctx, swing);
+      else beetleSprite.drawHeld(ctx, belly, swing);
+    } else {
+      const { x, y } = pet.paint(ctx);
+      beetleSprite.drawWarning(ctx, anger, pet.warningAge, pet.position.angle, reducedMotion.matches);
+      place(x, y, reducedMotion.matches ? 1 : pet.warningScale);
+    }
+    if (pet.plumes.length) {
+      if (sprayCanvas.width !== innerWidth || sprayCanvas.height !== innerHeight) {
+        sprayCanvas.width = innerWidth;
+        sprayCanvas.height = innerHeight;
+      }
+      sprayCanvas.hidden = false;
+      sprayCtx.clearRect(0, 0, innerWidth, innerHeight);
+      sprayCtx.save();
+      sprayCtx.translate(innerWidth / 2, innerHeight / 2);
+      sprayCtx.scale(zoom, zoom);
+      for (const plume of pet.plumes) beetleSprite.drawSpray(sprayCtx, mist, vapor, plume);
+      sprayCtx.restore();
+    } else if (!sprayCanvas.hidden) {
+      sprayCanvas.hidden = true;
+      sprayCanvas.width = sprayCanvas.height = 1;
+    }
+  }
+
+  function resize() {
+    const rect = trail.getBoundingClientRect();
+    // Measure the layout width before the warning's temporary scale.
+    zoom = rect.width ? parseFloat(getComputedStyle(canvas).width) / canvas.width : 0;
+    if (!zoom) return;
+    const spawn = !pet.home;
+    pet.setSpace(innerWidth / zoom, innerHeight / zoom, {
+      x: (rect.left + rect.width / 2 - innerWidth / 2) / zoom,
+      y: (rect.top + rect.height / 2 - innerHeight / 2) / (zoom * pitch),
+      rx: Math.max(0, rect.width / (2 * zoom) - 78),
+      ry: Math.max(0, rect.height / (2 * zoom) - 67) / pitch,
+    });
+    if (spawn && !reducedMotion.matches) pet.enter(innerWidth / zoom, innerHeight / zoom);
+    draw();
+    syncPlayback();
+  }
+
+  function playing() {
+    if (!visible || document.hidden || !zoom) return false;
+    if (pet.plumes.length) return true;
+    if (press) return !!swing && !reducedMotion.matches;
+    return !reducedMotion.matches || !!pet.defense || pet.fleeTime > 0;
+  }
+
+  function animate(now) {
+    const dt = Math.min((now - previous) / 1000, 0.05);
+    if (dt > 0) {
+      if (pet.plumes.length) pet.plumes = pet.plumes.filter(plume => plume.advance(dt));
+      if (swing && !reducedMotion.matches) swing.advance(press, dt);
+      else if (!press && (!reducedMotion.matches || pet.defense || pet.fleeTime > 0)) pet.tick(dt);
+      draw();
+      previous = now;
+    }
+    if (playing()) frame = requestAnimationFrame(animate);
+  }
+
+  function syncPlayback() {
+    cancelAnimationFrame(frame);
+    previous = performance.now();
+    if (playing()) frame = requestAnimationFrame(animate);
+  }
+
+  function lift() {
+    clearTimeout(press.timer);
+    dragged = true;
+    swing = new BeetleSwing(press, pet.position);
+    if (reducedMotion.matches) swing.time = 0.5;
+    button.classList.add('is-held');
+    canvas.width = canvas.height = 192;
+    draw();
+    syncPlayback();
+  }
+
+  function begin(event) {
+    if (press || !event.isPrimary || event.button !== 0) return;
+    // Keep focus for keyboard navigation when the beetle is clicked or dragged.
+    event.preventDefault();
+    button.setPointerCapture(event.pointerId);
+    dragged = false;
+    press = { ...point(event), id: event.pointerId, timer: setTimeout(lift, 180) };
+    syncPlayback();
+  }
+
+  function move(event) {
+    if (event.pointerId !== press?.id) return;
+    const target = point(event);
+    if (!swing && Math.hypot(target.x - press.x, target.y - press.y) * zoom > 5) lift();
+    if (!swing) return;
+    Object.assign(press, target);
+    if (reducedMotion.matches) draw();
+  }
+
+  function release() {
+    if (!press) return;
+    clearTimeout(press.timer);
+    if (swing) {
+      pet.drop(press.x, (press.y + 26) / pitch);
+      swing = null;
+      button.classList.remove('is-held');
+      canvas.width = 160;
+      canvas.height = 140;
+      draw();
+    }
+    press = null;
+    syncPlayback();
+  }
+
+  function finish(event) {
+    if (event.pointerId !== press?.id) return;
+    if (event.type === 'pointerup') move(event);
+    release();
+  }
+
+  function startle(event) {
+    // Don't close an expanded project or count the click after a drag.
+    event.stopPropagation();
+    if (press || (dragged && event.detail)) return;
+    const hit = event.detail ? point(event) : { x: pet.position.x, y: pet.position.y * pitch };
+    pet.startle(hit.x - pet.position.x, hit.y / pitch - pet.position.y);
+    syncPlayback();
+  }
+
+  function trackPointer(event) {
+    if (!pet.defense?.aiming || press || !event.isPrimary || !zoom) return;
+    const target = point(event);
+    pet.defense.track(target.x - pet.position.x, target.y / pitch - pet.position.y);
+  }
+
+  function start() {
+    trail.hidden = false;
+    new ResizeObserver(resize).observe(trail);
+    new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      if (!visible) release();
+      syncPlayback();
+    }).observe(trail);
+
+    button.addEventListener('pointerdown', begin);
+    button.addEventListener('pointermove', move);
+    button.addEventListener('pointerup', finish);
+    button.addEventListener('pointercancel', finish);
+    button.addEventListener('lostpointercapture', finish);
+    button.addEventListener('click', startle);
+    button.addEventListener('contextmenu', event => event.preventDefault());
+    window.addEventListener('pointermove', trackPointer, { passive: true });
+    window.addEventListener('blur', release);
+    document.addEventListener('visibilitychange', syncPlayback);
+    reducedMotion.addEventListener('change', () => {
+      if (reducedMotion.matches && pet.home && pet.outside) {
+        pet.drop(pet.position.x, pet.position.y);
+      }
+      if (zoom) draw();
+      syncPlayback();
+    });
+  }
+
+  const sprites = [belly, mist, vapor, anger];
+  Promise.all([beetleSprite.ready, ...sprites.map(image => image.decode())]).then(start, () => trail.remove());
+})();

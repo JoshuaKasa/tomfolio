@@ -15,7 +15,7 @@
       href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Space+Mono:ital@0;1&display=swap"
       rel="stylesheet"
     >
-    <link rel="stylesheet" href="styles.css?v=career-7">
+    <link rel="stylesheet" href="styles.css?v=music-1-beetle-6">
   </head>
   <body>
     <div class="cfg-background" id="cfg-background" aria-hidden="true"></div>
@@ -46,10 +46,7 @@
 
       <header class="intro">
         <div class="intro-heading">
-          <div class="intro-title">
-            <h1>I'm Tommaso</h1>
-            <p class="intro-tagline">Software Developer · Reverse Engineer</p>
-          </div>
+          <h1>I'm Tommaso</h1>
           <div class="mascot-holo">
             <img class="mascot" src="assets/mascot.png" alt="Illustration of a dog wearing a hat">
             <canvas class="mascot-cosmos" aria-hidden="true"></canvas>
@@ -189,6 +186,12 @@
       </section>
 
     </main>
+    <div class="beetle-trail" hidden>
+      <canvas class="beetle-spray" width="1" height="1" aria-hidden="true" hidden></canvas>
+      <button class="beetle" type="button" aria-label="Startle beetle" title="Click to startle · Hold to pick up">
+        <canvas width="160" height="140" aria-hidden="true"></canvas>
+      </button>
+    </div>
     <audio id="jukebox-audio" preload="metadata"></audio>
     <aside class="jukebox" id="jukebox" aria-label="Jukebox">
       <button class="jukebox__handle" id="jukebox-handle" type="button" aria-label="Drag the jukebox">
@@ -209,5 +212,11 @@
       Wish me a happy birthday!
     </div>
     <script src="script.js?v=wave-5"></script>
+    <script defer src="beetle/sprite.js?v=5"></script>
+    <script defer src="beetle/gait.js"></script>
+    <script defer src="beetle/walker.js?v=3"></script>
+    <script defer src="beetle/defense.js?v=6"></script>
+    <script defer src="beetle/pet.js?v=6"></script>
+    <script defer src="beetle/portfolio.js?v=7"></script>
   </body>
 </html>

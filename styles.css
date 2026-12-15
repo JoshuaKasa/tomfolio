@@ -796,33 +796,31 @@ button {
   gap: clamp(1rem, 3vw, 2rem);
 }
 
-.intro-title {
-  display: flex;
-  flex-direction: column;
-  gap: 0.55rem;
-}
-
-.intro-tagline {
-  font-family: "Space Mono", "Courier New", monospace;
-  font-size: clamp(0.5rem, 0.85vw, 0.62rem);
-  letter-spacing: 0.09em;
-  white-space: nowrap;
-}
-
 h1,
 h2,
 p {
   margin: 0;
 }
 
+/* Match the narrower title while the web font loads. */
+@font-face {
+  font-family: "Title Fallback";
+  src: local("Georgia"), local("Times New Roman"), local("Liberation Serif");
+  size-adjust: 74%;
+}
+
 h1,
 h2 {
-  font-family: "Instrument Serif", Georgia, serif;
   font-weight: 400;
   letter-spacing: -0.045em;
 }
 
+h2 {
+  font-family: "Instrument Serif", Georgia, serif;
+}
+
 h1 {
+  font-family: "Instrument Serif", "Title Fallback", Georgia, serif;
   font-size: clamp(3.35rem, 10vw, 5rem);
   line-height: 0.95;
   white-space: nowrap;
@@ -1010,6 +1008,81 @@ canvas.mascot-cosmos {
 
 :root[data-theme="dark"] .mascot-holo.is-hovered .mascot {
   filter: brightness(0) saturate(100%) invert(93%) sepia(13%) saturate(352%) hue-rotate(346deg) brightness(105%) contrast(95%) brightness(var(--mascot-surface-brightness));
+}
+
+.beetle-trail {
+  /* Shrink with the right margin and with short landscape viewports. */
+  --beetle-size: min(10rem, 30vw - 12rem, 50svh - 12.5rem);
+  position: fixed;
+  z-index: 2;
+  inset: 7rem 1.75rem 1rem calc(50% + 19rem);
+  pointer-events: none;
+}
+
+.beetle-trail:has(.is-held) {
+  z-index: 22;
+}
+
+.beetle {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max(2.75rem, var(--beetle-size) * 0.8);
+  max-width: 100%;
+  min-height: 2.75rem;
+  aspect-ratio: 1.15;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  translate: -50% -50%;
+  pointer-events: auto;
+  touch-action: none;
+  transition-property: none;
+  user-select: none;
+  cursor: pointer;
+}
+
+.beetle canvas {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: var(--beetle-size);
+  translate: -50% -50%;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
+.beetle.is-held canvas {
+  width: calc(1.2 * var(--beetle-size));
+  filter: drop-shadow(3px 8px 3px rgb(23 24 41 / 24%));
+}
+
+.beetle-spray {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  image-rendering: pixelated;
+}
+
+.beetle.is-held {
+  z-index: 2;
+}
+
+.beetle:focus-visible {
+  outline: none;
+  filter: drop-shadow(0 0 3px var(--accent));
+}
+
+:root[data-theme="dark"] .beetle canvas {
+  filter: brightness(1.25) drop-shadow(0 1px 1px rgb(255 235 194 / 42%));
+}
+
+@media (max-width: 43.75rem), (max-height: 27rem) {
+  .beetle-trail {
+    display: none;
+  }
 }
 
 .intro-copy {
