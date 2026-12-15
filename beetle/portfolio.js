@@ -25,16 +25,16 @@
   let press;
   let swing;
   let dragged = false;
+  let nextLayoutCheck = 0;
 
-  // Screen coordinates are relative to the viewport, while the two
-  // canvases are positioned relative to the centre of the right margin.
+  // Both canvases and the ground plane are centred on the viewport.
   function point(event) {
     return { x: (event.clientX - innerWidth / 2) / zoom, y: (event.clientY - innerHeight / 2) / zoom };
   }
 
   function place(x, y, scale = 1) {
-    const left = Math.round((x - pet.home.x) * zoom);
-    const top = Math.round((y - pet.home.y * pitch) * zoom);
+    const left = Math.round(x * zoom);
+    const top = Math.round(y * zoom);
     button.style.transform = `translate(${left}px, ${top}px) scale(${scale})`;
   }
 
@@ -67,6 +67,25 @@
     }
   }
 
+  function readObstacles() {
+    const elements = document.querySelectorAll(
+      '.music, .theme-toggle, .intro-heading, .intro-copy p, h2, .entry, .is-open > .entry-detail, '
+      + '.contact-copy, .contact-list, .jukebox, .jukebox.is-open .jukebox__selector, .jukebox.is-open .jukebox__vinyl',
+    );
+    const rects = [];
+    for (const element of elements) {
+      const rect = element.getBoundingClientRect();
+      if (!rect.width || !rect.height || rect.bottom < 0 || rect.top > innerHeight) continue;
+      rects.push({
+        left: Math.round((rect.left - innerWidth / 2) / zoom),
+        right: Math.round((rect.right - innerWidth / 2) / zoom),
+        top: Math.round((rect.top - innerHeight / 2) / (zoom * pitch)),
+        bottom: Math.round((rect.bottom - innerHeight / 2) / (zoom * pitch)),
+      });
+    }
+    return rects;
+  }
+
   function resize() {
     const rect = trail.getBoundingClientRect();
     // Measure the layout width before the warning's temporary scale.
@@ -75,14 +94,20 @@
       cursor.reset();
       return;
     }
-    const spawn = !pet.home;
-    pet.setSpace(innerWidth / zoom, innerHeight / zoom, {
-      x: (rect.left + rect.width / 2 - innerWidth / 2) / zoom,
-      y: (rect.top + rect.height / 2 - innerHeight / 2) / (zoom * pitch),
-      rx: Math.max(0, rect.width / (2 * zoom) - 78),
-      ry: Math.max(0, rect.height / (2 * zoom) - 67) / pitch,
-    });
-    if (spawn && !reducedMotion.matches) pet.enter(innerWidth / zoom, innerHeight / zoom);
+    const spawn = !pet.screen;
+    pet.setSpace(innerWidth / zoom, innerHeight / zoom);
+    const obstacles = readObstacles();
+    if (spawn || reducedMotion.matches) {
+      pet.obstacles = obstacles;
+      if (reducedMotion.matches) {
+        const spot = pet.freeSpot();
+        pet.drop(spot.x, spot.y);
+      } else {
+        pet.enter(innerWidth / zoom, innerHeight / zoom);
+      }
+    } else {
+      pet.updateObstacles(obstacles);
+    }
     draw();
     syncPlayback();
   }
@@ -99,7 +124,18 @@
     if (dt > 0) {
       if (pet.plumes.length) pet.plumes = pet.plumes.filter(plume => plume.advance(dt));
       if (swing && !reducedMotion.matches) swing.advance(press, dt);
-      else if (!press && (!reducedMotion.matches || pet.defense || pet.fleeTime > 0)) pet.tick(dt);
+      else if (!press && (!reducedMotion.matches || pet.defense || pet.fleeTime > 0)) {
+        // Track sticky controls, scrolling and opening panels outside the IK loop.
+        if (now >= nextLayoutCheck) {
+          nextLayoutCheck = now + 180;
+          const rects = readObstacles();
+          if (rects.length !== pet.obstacles.length || rects.some((r, i) => {
+            const old = pet.obstacles[i];
+            return r.left !== old.left || r.right !== old.right || r.top !== old.top || r.bottom !== old.bottom;
+          })) pet.updateObstacles(rects);
+        }
+        pet.tick(dt);
+      }
       draw();
       if (!reducedMotion.matches && (cursor.active || pet.plumes.length)) {
         cursor.update(now, pet.plumes, zoom);
@@ -213,7 +249,7 @@
     });
     document.addEventListener('visibilitychange', syncPlayback);
     reducedMotion.addEventListener('change', () => {
-      if (reducedMotion.matches && pet.home && pet.outside) {
+      if (reducedMotion.matches && pet.screen && pet.outside) {
         pet.drop(pet.position.x, pet.position.y);
       }
       if (zoom) draw();

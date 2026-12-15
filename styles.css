@@ -888,11 +888,11 @@ h1 {
 }
 
 .beetle-trail {
-  /* Shrink with the right margin and with short landscape viewports. */
+  /* Keep the beetle small on narrow and short landscape viewports. */
   --beetle-size: min(10rem, 30vw - 12rem, 50svh - 12.5rem);
   position: fixed;
   z-index: 2;
-  inset: 7rem 1.75rem 1rem calc(50% + 19rem);
+  inset: 0;
   pointer-events: none;
 }
 

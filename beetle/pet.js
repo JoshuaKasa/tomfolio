@@ -131,6 +131,8 @@ class BeetlePet extends BeetleWalker {
     this.threshold = 3 + Math.floor(Math.random() * 3);
     this.fleeTime = 0;
     this.probing = false;
+    this.obstacles = [];
+    this.route = [];
     this.plumes = [];
     this.defense = this.groom = null;
     this.nextGroom = 3 + Math.random() * 3;
@@ -140,23 +142,104 @@ class BeetlePet extends BeetleWalker {
     this.bend = 0;
   }
 
-  // The walker can be carried across the viewport, but chooses resting
-  // spots only in the free margin alongside the portfolio.
-  setSpace(width, height, home) {
-    const previous = this.home;
-    const wasHome = !previous || this.bounds === previous;
-    const offsetX = previous ? this.position.x - previous.x : (Math.random() * 2 - 1) * home.rx;
-    const offsetY = previous ? this.position.y - previous.y : (Math.random() * 2 - 1) * home.ry;
+  setSpace(width, height) {
     super.resize(width, height);
     this.screen = this.bounds;
-    this.home = home;
-    if (wasHome) {
-      this.bounds = home;
-      this.position.x = home.x + this.clamp(offsetX, home.rx);
-      this.position.y = home.y + this.clamp(offsetY, home.ry);
-      this.destination = null;
-      this.speed = this.yawRate = 0;
-      this.gait.moveTo(this.position);
+    this.route.length = 0;
+  }
+
+  // Distances are measured on the same ground plane as the feet.
+  clearance(x, y) {
+    let gap = Infinity;
+    for (const rect of this.obstacles) {
+      gap = Math.min(gap, Math.max(rect.left - x, x - rect.right, rect.top - y, y - rect.bottom));
+    }
+    return gap;
+  }
+
+  freeSpot(near) {
+    let best;
+    let score = -Infinity;
+    for (let i = 0; i < 40; i++) {
+      const x = (Math.random() * 2 - 1) * this.limitX;
+      const y = (Math.random() * 2 - 1) * this.limitY;
+      const gap = this.clearance(x, y);
+      if (!near && gap >= 76) return { x, y };
+      const distance = near ? Math.hypot(x - near.x, y - near.y) : 0;
+      const value = Math.min(gap, 76) * 25 - distance;
+      if (value > score) {
+        best = { x, y };
+        score = value;
+      }
+    }
+    return best;
+  }
+
+  // A narrow passage between paragraphs is preferable to walking over text.
+  // Keep the cost finite so a dense column can never trap the beetle on one side.
+  pathCost(a, b) {
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const length = Math.hypot(dx, dy);
+    const steps = Math.min(120, Math.ceil(length / 18));
+    let cost = length;
+    for (let i = 1; i <= steps; i++) {
+      const gap = this.clearance(a.x + dx * i / steps, a.y + dy * i / steps);
+      if (gap < 74) cost += length / steps * (gap < 32 ? 16 : (74 - gap) / 18);
+    }
+    return cost;
+  }
+
+  pathBetween(start, goal) {
+    let cost = this.pathCost(start, goal);
+    let path = [goal];
+    if (cost > Math.hypot(goal.x - start.x, goal.y - start.y) + 35) {
+      // Try gaps between sections, then detours around the sides of controls.
+      const detour = (a, b) => {
+        const total = this.pathCost(start, a) + this.pathCost(a, b) + this.pathCost(b, goal);
+        if (total + 20 < cost) {
+          cost = total;
+          path = [a, b, goal];
+        }
+      };
+      const rows = Math.max(1, Math.min(90, Math.ceil(this.limitY / 10)));
+      const cols = Math.max(1, Math.min(90, Math.ceil(this.limitX / 10)));
+      for (let i = 0; i <= rows; i++) {
+        const y = this.limitY * (2 * i / rows - 1);
+        detour({ x: start.x, y }, { x: goal.x, y });
+      }
+      for (let i = 0; i <= cols; i++) {
+        const x = this.limitX * (2 * i / cols - 1);
+        detour({ x, y: start.y }, { x, y: goal.y });
+      }
+    }
+    return path;
+  }
+
+  travelTo(goal) {
+    const path = this.pathBetween(this.position, goal);
+    // A long detour around the main column can still run into a floating
+    // control. Refine its legs once without continually steering mid-stride.
+    this.route = path.length === 1 ? path : path.flatMap((end, i) =>
+      this.pathBetween(i ? path[i - 1] : this.position, end));
+    this.nextLeg();
+  }
+
+  nextLeg() {
+    const { x, y } = this.route.shift();
+    this.aimAt(x, y);
+  }
+
+  updateObstacles(rects) {
+    this.obstacles = rects;
+    if (this.outside || this.defense || this.fleeTime) return;
+    const goal = this.route.at(-1) || this.destination;
+    if (goal) {
+      this.travelTo(this.clearance(goal.x, goal.y) < 60 ? this.freeSpot(goal) : goal);
+    } else if (this.clearance(this.position.x, this.position.y) < 55) {
+      this.groom = null;
+      this.bend = this.rest = 0;
+      this.travelTo(this.freeSpot(this.position));
     }
   }
 
@@ -179,7 +262,9 @@ class BeetlePet extends BeetleWalker {
     this.gait = new BeetleGait(this.position);
     this.speed = this.cruiseSpeed;
     this.rest = 0;
-    this.aimAt(tx, ty);
+    const arrival = { x: tx, y: ty };
+    const goal = this.clearance(tx, ty) < 65 ? this.freeSpot(arrival) : arrival;
+    this.aimAt(goal.x, goal.y);
   }
 
   get outside() {
@@ -192,21 +277,24 @@ class BeetlePet extends BeetleWalker {
       return;
     }
     if (!this.destination && this.rest <= dt) {
-      const { x, y, rx, ry } = this.home;
-      const atHome = Math.abs(this.position.x - x) <= rx && Math.abs(this.position.y - y) <= ry;
-      this.bounds = atHome ? this.home : this.screen;
+      this.bounds = this.screen;
       // Break up long walks with a short exploratory step and a pause.
-      this.probing = this.bounds === this.home && !this.probing && Math.random() < 0.38;
+      this.probing = !this.probing && Math.random() < 0.38;
       if (this.probing) {
         const heading = this.position.angle + (Math.random() - 0.5) * 1.4;
         const stride = 55 + Math.random() * 65;
-        this.aimAt(
-          x + this.clamp(this.position.x - x + stride * Math.cos(heading), rx),
-          y + this.clamp(this.position.y - y + stride * Math.sin(heading), ry),
-        );
-      } else {
-        this.aimAt(x + (Math.random() * 2 - 1) * rx * 0.9, y + (Math.random() * 2 - 1) * ry * 0.9);
+        const x = this.clamp(this.position.x + stride * Math.cos(heading), this.limitX);
+        const y = this.clamp(this.position.y + stride * Math.sin(heading), this.limitY);
+        if (this.clearance(x, y) >= 70) this.aimAt(x, y);
+        else this.probing = false;
       }
+      if (!this.probing) this.travelTo(this.freeSpot());
+    }
+    // Start turning before a corner rather than stopping at each waypoint.
+    while (this.route.length) {
+      const { x, y } = this.destination;
+      if (Math.hypot(x - this.position.x, y - this.position.y) >= 14) break;
+      this.nextLeg();
     }
     const arriving = this.probing && this.destination;
     super.walk(dt);
@@ -214,6 +302,7 @@ class BeetlePet extends BeetleWalker {
   }
 
   drop(x, y) {
+    this.route.length = 0;
     this.bounds = this.screen;
     this.probing = false;
     this.position.x = this.clamp(x, this.limitX);
@@ -229,15 +318,16 @@ class BeetlePet extends BeetleWalker {
     // Prefer open space away from the contact, with room for a U-turn.
     const { x, y, angle } = this.position;
     const heading = Math.hypot(dx, dy) < 3 ? angle : Math.atan2(-dy, -dx);
-    const left = Math.min(x, this.home.x - this.home.rx);
+    this.route.length = 0;
     if (!this.outside) this.bounds = this.screen;
     let best = -Infinity;
     for (let i = 0; i < 12; i++) {
       const a = heading + i * Math.PI / 6;
       const tx = this.clamp(x + 360 * Math.cos(a), this.limitX);
       const ty = this.clamp(y + 360 * Math.sin(a), this.limitY);
-      const score = Math.hypot(tx - x, ty - y) + 115 * Math.cos(a - heading)
-        + 65 * Math.cos(a - angle) - Math.max(0, left - tx);
+      const distance = Math.hypot(tx - x, ty - y);
+      const score = distance + 115 * Math.cos(a - heading) + 65 * Math.cos(a - angle)
+        - (this.pathCost(this.position, { x: tx, y: ty }) - distance);
       if (score > best) {
         best = score;
         this.aimAt(tx, ty);
@@ -274,6 +364,7 @@ class BeetlePet extends BeetleWalker {
 
     this.clicks = 0;
     this.speed = this.yawRate = this.fleeTime = 0;
+    this.route.length = 0;
     this.destination = null;
     this.defense = new BeetleDefense(dx, dy);
   }
