@@ -3,19 +3,26 @@
 const beetleSprite = (() => {
   const pitch = 0.76;
   const rise = Math.sqrt(1 - pitch * pitch);
-  const skin = new Image();
-  const body = new Image();
-  const parts = new Image();
-  // The portfolio and the standalone demo have different document roots.
-  const source = document.currentScript.src;
-  skin.src = new URL('body.png', source);
-  body.src = new URL('body-stack.png', source);
-  parts.src = new URL('parts.png', source);
+  const source = globalThis.document?.currentScript.src ?? location.href;
+  let skin, body, parts;
+
+  async function loadSprite(file) {
+    const url = new URL(file, source);
+    if (!globalThis.document) {
+      const response = await fetch(url);
+      return createImageBitmap(await response.blob());
+    }
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+    return image;
+  }
 
   // The three upper shell slices carry the surface colour from body.png.
   // This keeps repainting the dorsal sprite independent of the side walls.
-  const caps = document.createElement('canvas');
-  const ready = Promise.all([skin.decode(), body.decode(), parts.decode()]).then(() => {
+  const caps = globalThis.document ? document.createElement('canvas') : new OffscreenCanvas(96, 96);
+  const ready = Promise.all(['body.png', 'body-stack.png', 'parts.png'].map(loadSprite)).then(images => {
+    [skin, body, parts] = images;
     caps.width = 96;
     caps.height = 96;
     const ctx = caps.getContext('2d');
@@ -24,10 +31,9 @@ const beetleSprite = (() => {
     for (let i = 0; i < 3; i++) ctx.drawImage(skin, 0, i * 32);
   });
 
-  function bodySlice(ctx, angle, z, offset, bend) {
-    const c = Math.cos(angle);
-    const s = Math.sin(angle);
+  function bodySlice(ctx, c, s, z, offset, bend) {
     ctx.save();
+    ctx.imageSmoothingEnabled = false;
     ctx.translate(0.5, 0.5 - Math.round(offset));
     ctx.transform(c, s * pitch, -s, c * pitch, 0, 0);
     const sheet = z === 7 ? skin : z >= 8 ? caps : body;
@@ -55,17 +61,21 @@ const beetleSprite = (() => {
   const tarsus = { column: 2, width: 2.8, depth: 0.7 };
   const antenna = { column: 3, width: 1.8, depth: 0.55 };
 
-  function segmentSlice(ctx, part, a, b, row, offset, projection = pitch) {
+  // The three layers of a link share the same projection and rotation.
+  function projectSegment(part, a, b, projection = pitch, elevation = rise) {
     const dx = b.x - a.x;
-    const dy = (b.y - a.y) * projection - (row ? (b.z - a.z) * rise : 0);
-    const length = Math.hypot(dx, dy);
+    const dy = (b.y - a.y) * projection - (b.z - a.z) * elevation;
+    return {
+      part, x: a.x, y: a.y * projection - a.z * elevation,
+      angle: Math.atan2(dy, dx), length: Math.hypot(dx, dy),
+    };
+  }
+
+  function segmentSlice(ctx, { part, x, y, angle, length }, row, offset) {
     const pad = Math.min(1.5, part.width / 3);
     ctx.save();
-    // Sample the fine highlights inside each native pixel to avoid flicker
-    // when a thin leg crosses the diagonal. The display stays pixelated.
-    ctx.imageSmoothingEnabled = true;
-    ctx.translate(a.x, a.y * projection - (row ? a.z * rise : 0) - offset);
-    ctx.rotate(Math.atan2(dy, dx));
+    ctx.translate(x, y - offset);
+    ctx.rotate(angle);
     ctx.drawImage(parts, part.column * 32 + 1, row * 12 + 1, 30, 10,
       -pad, -part.width / 2, length + 2 * pad, part.width);
     ctx.restore();
@@ -137,8 +147,9 @@ const beetleSprite = (() => {
     ctx.translate(1, 1);
     ctx.globalAlpha = 0.09;
     for (const [part, a, b] of segments) {
-      if (part !== antenna) segmentSlice(ctx, part, a, b, 0, 0);
+      if (part !== antenna) segmentSlice(ctx, projectSegment(part, a, b, pitch, 0), 0, 0);
     }
+    ctx.imageSmoothingEnabled = false;
     ctx.globalAlpha = 0.19;
     ctx.scale(1, pitch);
     ctx.rotate(angle);
@@ -151,14 +162,16 @@ const beetleSprite = (() => {
     const { width, height } = ctx.canvas;
     ctx.clearRect(0, 0, width, height);
     ctx.save();
-    ctx.imageSmoothingEnabled = false;
     ctx.translate(width / 2, height / 2 + 8);
     if (mode === 'sprite') {
+      ctx.imageSmoothingEnabled = false;
       ctx.drawImage(skin, -48, -24);
       ctx.restore();
       return;
     }
 
+    // Sample fine highlights on diagonal links, but keep the shell pixelated.
+    ctx.imageSmoothingEnabled = true;
     const spread = mode === 'stack';
     const { bend = 0, crouch = 0, pickup } = action || {};
     const leap = pickup?.leap ?? 0;
@@ -175,18 +188,24 @@ const beetleSprite = (() => {
     for (let i = 0; i < 11; i++) {
       const gap = spread ? [-19, 3, 25, 45][Math.floor(i / 3)] : 0;
       const z = 7 + i - 4 * crouch;
-      slices.push({ z, paint: () => bodySlice(ctx, angle, i, z * rise + gap, bend) });
+      slices.push({ z, row: i, offset: z * rise + gap, segment: null });
     }
     for (const [part, a, b] of segments) {
+      const segment = projectSegment(part, a, b);
       for (let row = 1; row <= 3; row++) {
         const lift = (row - 2) * part.depth;
         const offset = lift * rise - (spread ? 19 : 0);
         const z = spread ? 6 : (a.z + b.z) / 2 + lift;
-        slices.push({ z, paint: () => segmentSlice(ctx, part, a, b, row, offset) });
+        slices.push({ z, row, offset, segment });
       }
     }
     slices.sort((a, b) => a.z - b.z);
-    for (const slice of slices) slice.paint();
+    const c = Math.cos(angle);
+    const s = Math.sin(angle);
+    for (const { row, offset, segment } of slices) {
+      if (segment) segmentSlice(ctx, segment, row, offset);
+      else bodySlice(ctx, c, s, row, offset, bend);
+    }
     ctx.restore();
   }
 
@@ -197,10 +216,12 @@ const beetleSprite = (() => {
     ctx.save();
     ctx.translate(ctx.canvas.width / 2, ctx.canvas.height / 2 + bounce + hop);
     ctx.rotate(angle);
+    ctx.imageSmoothingEnabled = true;
     function link(part, start, length, tilt) {
       const end = { x: start.x + Math.sin(tilt) * length, y: start.y + Math.cos(tilt) * length, z: 0 };
+      const segment = projectSegment(part, start, end, 1);
       for (let row = 1; row <= 3; row++) {
-        segmentSlice(ctx, part, start, end, row, (row - 2) * part.depth * 0.65, 1);
+        segmentSlice(ctx, segment, row, (row - 2) * part.depth * 0.65);
       }
       return end;
     }
@@ -289,5 +310,5 @@ const beetleSprite = (() => {
     ctx.restore();
   }
 
-  return { pitch, draw, drawHeld, drawWarning, drawSpray, ready };
+  return { pitch, draw, drawHeld, drawWarning, drawSpray, loadSprite, ready };
 })();

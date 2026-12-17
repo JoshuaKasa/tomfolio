@@ -1,5 +1,6 @@
 :root {
-  --paper: #f9f6f0;
+  --paper-rgb: 249 246 240;
+  --paper: rgb(var(--paper-rgb));
   --ink: #1d2a44;
   --accent: #c5a059;
   --jukebox-left: 1.5rem;
@@ -8,7 +9,8 @@
 }
 
 :root[data-theme="dark"] {
-  --paper: #121a2a;
+  --paper-rgb: 18 26 42;
+  --paper: rgb(var(--paper-rgb));
   --ink: #f7f2e8;
   --accent: #dfb866;
 }
@@ -63,8 +65,6 @@ body::before {
 }
 
 .cfg-background {
-  --cfg-x: -30rem;
-  --cfg-y: -30rem;
   position: absolute;
   z-index: 0;
   inset: 0;
@@ -72,6 +72,13 @@ body::before {
   opacity: 0;
   pointer-events: none;
   transition: opacity 500ms ease;
+}
+
+.cfg-light {
+  position: absolute;
+  inset: 0;
+  --cfg-x: -30rem;
+  --cfg-y: -30rem;
   -webkit-mask-image: radial-gradient(circle 19rem at var(--cfg-x) var(--cfg-y), #000 0%, rgb(0 0 0 / 0.92) 36%, transparent 72%);
   mask-image: radial-gradient(circle 19rem at var(--cfg-x) var(--cfg-y), #000 0%, rgb(0 0 0 / 0.92) 36%, transparent 72%);
 }
@@ -80,22 +87,40 @@ body::before {
   opacity: 1;
 }
 
-.cfg-background::after {
+/* The window covers the larger of the two gradients. Its contents keep
+   the original page dimensions even when an entry changes height. */
+.cfg-background.has-pointer {
+  container-type: size;
+}
+
+.has-pointer .cfg-light {
+  --cfg-x: 50%;
+  --cfg-y: 50%;
+  inset: -23rem auto auto -23rem;
+  width: 46rem;
+  height: 46rem;
+  will-change: transform;
+}
+
+.has-pointer .cfg-art {
+  position: absolute;
+  left: 23rem;
+  top: 23rem;
+  width: 100cqw;
+  height: 100cqh;
+  overflow: hidden;
+  will-change: transform;
+}
+
+.cfg-art::after {
   position: absolute;
   z-index: 1;
   inset: 0;
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    transparent calc(50% - 27rem),
-    color-mix(in srgb, var(--paper) 54%, transparent) calc(50% - 20rem),
-    color-mix(in srgb, var(--paper) 96%, transparent) calc(50% - 12rem),
-    var(--paper) 50%,
-    color-mix(in srgb, var(--paper) 96%, transparent) calc(50% + 12rem),
-    color-mix(in srgb, var(--paper) 54%, transparent) calc(50% + 20rem),
-    transparent calc(50% + 27rem),
-    transparent 100%
-  );
+  /* Mirror the four original stops to avoid compiling a long gradient on first hover. */
+  --fade: transparent, rgb(var(--paper-rgb) / 54%) 7rem, rgb(var(--paper-rgb) / 96%) 15rem, var(--paper);
+  background:
+    linear-gradient(to right, var(--fade)) calc(50% - 13.5rem) 0 / 27rem 100% no-repeat,
+    linear-gradient(to left, var(--fade)) calc(50% + 13.5rem) 0 / 27rem 100% no-repeat;
   content: "";
   opacity: 1;
 }
@@ -136,7 +161,7 @@ body::before {
   font-family: "Space Mono", "Courier New", monospace !important;
 }
 
-:root[data-theme="dark"] .cfg-background {
+:root[data-theme="dark"] .cfg-light {
   -webkit-mask-image: radial-gradient(circle 23rem at var(--cfg-x) var(--cfg-y), #000 0%, rgb(0 0 0 / 0.72) 34%, transparent 84%);
   mask-image: radial-gradient(circle 23rem at var(--cfg-x) var(--cfg-y), #000 0%, rgb(0 0 0 / 0.72) 34%, transparent 84%);
 }
@@ -145,14 +170,13 @@ body::before {
   opacity: 0.22;
 }
 
-:root[data-theme="dark"] .cfg-background::after {
-  opacity: 1;
-}
-
 @media (prefers-reduced-motion: reduce), (hover: none) {
-  .cfg-background {
+  .cfg-light {
     --cfg-x: 50vw;
     --cfg-y: 40vh;
+  }
+
+  .cfg-background {
     opacity: 0.16;
     transition: none;
   }
@@ -902,6 +926,7 @@ h1 {
 
 .beetle {
   position: absolute;
+  will-change: transform;
   top: 50%;
   left: 50%;
   width: max(2.75rem, var(--beetle-size) * 0.8);
@@ -932,6 +957,10 @@ h1 {
 
 .beetle.is-held canvas {
   width: calc(1.2 * var(--beetle-size));
+}
+
+.beetle.is-held canvas,
+.beetle-shadow-sample {
   filter: drop-shadow(3px 8px 3px rgb(23 24 41 / 24%));
 }
 
@@ -953,6 +982,10 @@ h1 {
   z-index: 23;
   pointer-events: none;
   image-rendering: pixelated;
+}
+
+.beetle-cursor,
+.cursor-shadow-sample {
   filter: drop-shadow(0 1px 1px rgb(0 0 0 / 22%));
 }
 

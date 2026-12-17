@@ -10,19 +10,20 @@ const legPairs = [
   // for the other two joints. Front L 225–227 gives the turning stance.
   { hip: [24, 7], tip: [43, 26], toe: [10.5, 5], femur: 16, tibia: 18, bend: 0.11, roll: 0.38,
     start: 0.08, swing: 0.92, clearance: 3.8, steer: 0.16, arc: -0.18,
-    travel: [0.26, 0.91], ankle: [0.26, 0.93], knee: [0.26, 0.83] },
+    travel: curve(0.26, 0.91), ankle: curve(0.26, 0.93), knee: curve(0.26, 0.83) },
   // Middle R 199–202 and L 241–244, mixed 2:1 on straight paths.
   // Smooth the small reversal of the inner ankle near touchdown.
   { hip: [4, 7], tip: [-1, 42], toe: [-2, 13], femur: 16, tibia: 20, bend: -0.89, roll: 0.24,
     start: 0.11, swing: 0.78, clearance: 4.2, steer: 0, arc: -0.46,
-    travel: [0.25, 0.9], ankle: [0.49, 0.96], knee: [0.25, 0.81],
-    inside: { travel: [0.72, 0.92], ankle: [0.94, 0.96], knee: [0.11, 0.67] } },
+    travel: curve(0.25, 0.9), ankle: curve(0.49, 0.96), knee: curve(0.25, 0.81),
+    inside: { travel: curve(0.72, 0.92), ankle: curve(0.94, 0.96), knee: curve(0.11, 0.67) } },
   // Rear L 193–196 for the return, checked against R 196–198.
   // L 191–193 and R 193–196 set the extension during push-off.
   { hind: true, hip: [-9, 7], tip: [-52, 34], toe: [-16, 13], femur: 24, tibia: 24, bend: -1.18, roll: 0.03,
     start: 0, swing: 0.91, clearance: 6.4, steer: 0, arc: 0.02,
-    travel: [0.31, 0.73], ankle: [0.37, 0.8], knee: [0.52, 0.93] },
+    travel: curve(0.31, 0.73), ankle: curve(0.37, 0.8), knee: curve(0.52, 0.93) },
 ];
+const runningCurve = curve(0.3, 0.7);
 
 function rotate([x, y], side, angle) {
   const c = Math.cos(angle);
@@ -60,11 +61,15 @@ function contact(position, pair, side, steering = 0) {
 }
 
 // Monotone cubic interpolation, with zero speed at lift-off and landing.
-function progress([a, b], phase) {
-  const i = Math.min(2, Math.floor(phase * 3));
-  const t = phase * 3 - i;
+function curve(a, b) {
   const knots = [0, a, b, 1];
   const slopes = [0, 2 * a * (b - a) / b, 2 * (1 - b) * (b - a) / (1 - a), 0];
+  return { knots, slopes };
+}
+
+function progress({ knots, slopes }, phase) {
+  const i = Math.min(2, Math.floor(phase * 3));
+  const t = phase * 3 - i;
   return knots[i] + (knots[i + 1] - knots[i]) * t * t * (3 - 2 * t)
     + t * (1 - t) * ((1 - t) * slopes[i] - t * slopes[i + 1]);
 }
@@ -103,7 +108,7 @@ function swingFoot(leg, phase) {
   const delay = pair.start * (1 - 0.85 * run);
   const swing = pair.swing + (1 - pair.swing) * 0.85 * run;
   const p = phase === 1 ? 1 : Math.max(0, Math.min(1, (phase - delay) / swing));
-  const even = run ? progress([0.3, 0.7], p) : 0;
+  const even = run ? progress(runningCurve, p) : 0;
   const inside = pair.inside ? Math.max(0, Math.min(1, side * (end.angle - start.angle) / 0.4)) : 0;
   const sample = joint => {
     const forward = progress(pair[joint], p);
@@ -202,10 +207,12 @@ class BeetleGait {
     })));
     this.hind = this.legs.filter(leg => leg.pair.hind);
     this.hindPhase = 1;
+    this.settled = false;
   }
 
   // A change of canvas scale moves the local origin without taking a step.
   moveTo(position) {
+    this.settled = false;
     const dx = position.x - this.previous.x;
     const dy = position.y - this.previous.y;
     for (const { foot, start, end } of this.legs) {
@@ -288,6 +295,10 @@ class BeetleGait {
   }
 
   update(position, dt, run = 0) {
+    // Once all feet have settled, only a new body pose can trigger another step.
+    if (this.settled && position.x === this.previous.x && position.y === this.previous.y
+      && position.angle === this.previous.angle) return;
+    this.settled = false;
     // At full speed allow three more pixels per transfer. Slow the gait
     // clock by the same ratio to keep the feet anchored at ground contact.
     const stride = 21 + 3 * run;
@@ -301,6 +312,7 @@ class BeetleGait {
     const duration = Math.max(0.135, Math.min(0.34, stride / speed));
     const remaining = this.phase === 1 ? 1 : 1 - this.phase;
     const time = this.timeToTransfer(position, vx, vy, turn, duration, remaining, stride);
+    const planted = this.hindPhase === 1;
     this.stepHind(position, dt, { vx, vy, turn, duration, time, remaining, run });
     const lead = time + duration * 0.5;
     const predicted = predict(position, vx, vy, turn, lead);
@@ -310,7 +322,10 @@ class BeetleGait {
         const target = contact(predicted, pair, side);
         return Math.hypot(target.x - foot.x, target.y - foot.y) > 4;
       });
-      if (!needsStep) return;
+      if (!needsStep) {
+        this.settled = speed === 0 && planted && this.hindPhase === 1;
+        return;
+      }
       this.group = 1 - this.group;
       this.phase = 0;
     }

@@ -4,7 +4,7 @@ const birthdayBubble = document.getElementById('birthday-bubble');
 const portfolio = document.querySelector('.portfolio');
 const title = document.querySelector('h1');
 const mascotHolo = document.querySelector('.mascot-holo');
-const mascotCosmos = document.querySelector('.mascot-cosmos');
+let mascotCosmos = document.querySelector('.mascot-cosmos');
 const scrollProgress = document.querySelector('.scroll-progress');
 const music = document.querySelector('.music');
 const trackTitle = document.getElementById('track-title');
@@ -26,6 +26,9 @@ const themeToggle = document.getElementById('theme-toggle');
 const themeWipe = document.getElementById('theme-wipe');
 const bubbleTargets = document.querySelectorAll('[data-bubble-text]');
 const cfgBackground = document.getElementById('cfg-background');
+const cfgLight = document.createElement('div');
+const cfgArt = document.createElement('div');
+const canMoveMask = CSS.supports('width', '1cqw');
 let activeBubbleMessage = '';
 let birthdayBubbleFrame;
 let isThemeTransitioning = false;
@@ -58,15 +61,18 @@ function loadControlFlowGraph() {
 
       if (svgStart === -1) return;
 
-      cfgBackground.innerHTML = svgSource.slice(svgStart);
-
-      const svg = cfgBackground.querySelector('svg');
+      cfgArt.innerHTML = svgSource.slice(svgStart);
+      const svg = cfgArt.querySelector('svg');
 
       if (!svg) return;
 
       svg.removeAttribute('width');
       svg.removeAttribute('height');
       svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+      cfgLight.className = 'cfg-light';
+      cfgArt.className = 'cfg-art';
+      cfgLight.append(cfgArt);
+      cfgBackground.replaceChildren(cfgLight);
     })
     .catch(() => cfgBackground.remove());
 }
@@ -74,8 +80,17 @@ function loadControlFlowGraph() {
 function updateControlFlowGraphReveal() {
   if (!cfgBackground || !cfgPointerPosition) return;
 
-  cfgBackground.style.setProperty('--cfg-x', `${cfgPointerPosition.x}px`);
-  cfgBackground.style.setProperty('--cfg-y', `${cfgPointerPosition.y + window.scrollY}px`);
+  const x = cfgPointerPosition.x;
+  const y = cfgPointerPosition.y + window.scrollY;
+  // Slide the small mask over a stationary graph without repainting the SVG.
+  if (canMoveMask) {
+    cfgBackground.classList.add('has-pointer');
+    cfgLight.style.transform = `translate(${x}px, ${y}px)`;
+    cfgArt.style.transform = `translate(${-x}px, ${-y}px)`;
+  } else {
+    cfgLight.style.setProperty('--cfg-x', `${x}px`);
+    cfgLight.style.setProperty('--cfg-y', `${y}px`);
+  }
   cfgBackground.classList.add('is-revealed');
 }
 
@@ -88,7 +103,6 @@ function revealControlFlowGraph(event) {
 
 loadControlFlowGraph();
 window.addEventListener('pointermove', revealControlFlowGraph, { passive: true });
-window.addEventListener('scroll', updateControlFlowGraphReveal, { passive: true });
 document.documentElement.addEventListener('pointerleave', () => {
   cfgBackground?.classList.remove('is-revealed');
 });
@@ -412,8 +426,8 @@ jukeboxHandle.addEventListener('pointermove', (event) => {
   const left = Math.max(0, Math.min(window.innerWidth - jukebox.offsetWidth, jukeboxDragStart.left + event.clientX - jukeboxDragStart.x));
   const top = Math.max(halfHeight, Math.min(window.innerHeight - halfHeight, jukeboxDragStart.top + event.clientY - jukeboxDragStart.y));
 
-  document.documentElement.style.setProperty('--jukebox-left', `${left}px`);
-  document.documentElement.style.setProperty('--jukebox-top', `${top}px`);
+  jukebox.style.setProperty('--jukebox-left', `${left}px`);
+  jukebox.style.setProperty('--jukebox-top', `${top}px`);
   updateJukeboxDock();
 });
 
@@ -465,15 +479,14 @@ jukeboxAudio.volume = 0.85;
 setPlaybackState(false);
 updateJukeboxDock();
 
-function updateScrollProgress() {
+function updateScrollState(event) {
   const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
   const progress = maxScroll > 0 ? (window.scrollY / maxScroll) * 100 : 0;
+  const stuck = music.getBoundingClientRect().top <= 1;
 
+  if (event?.type === 'scroll') updateControlFlowGraphReveal();
   scrollProgress.style.setProperty('--scroll-progress', `${progress}%`);
-}
-
-function updateMusicDock() {
-  music.classList.toggle('is-stuck', music.getBoundingClientRect().top <= 1);
+  music.classList.toggle('is-stuck', stuck);
 }
 
 title.replaceChildren(...Array.from(title.textContent).map((character, index) => {
@@ -497,191 +510,63 @@ function revealSections() {
   document.querySelectorAll('.intro, .content-section').forEach((section) => observer.observe(section));
 }
 
-// Work in the original mascot's coordinates, independent of CSS size and tilt.
-const foilWidth = 343;
-const foilHeight = 287;
+function createCosmosRenderer() {
+  const texture = new Image();
+  let worker;
+  let painter;
+  const dark = () => document.documentElement.dataset.theme === 'dark';
 
-function collectCosmosDots(pixels, width, height, start) {
-  const dots = [start];
-  pixels[start * 4 + 3] = 0;
-  // Dots on the same shape are two to three samples apart.
-  for (const dot of dots) {
-    const x = dot % width;
-    const y = Math.floor(dot / width);
-    for (let dy = -3; dy <= 3; dy++) {
-      if (y + dy < 0 || y + dy >= height) continue;
-      for (let dx = -3; dx <= 3; dx++) {
-        if (x + dx < 0 || x + dx >= width || dx * dx + dy * dy > 10) continue;
-        const next = dot + dx + dy * width;
-        if (!pixels[next * 4 + 3]) continue;
-        pixels[next * 4 + 3] = 0;
-        dots.push(next);
+  function paintLocally() {
+    painter ??= createFoilPainter(mascotCosmos);
+    if (texture.naturalWidth) {
+      try {
+        painter.addPrint(texture);
+      } catch (error) {
+        // Local files may block pixel reads. The fine grain still works.
+        if (error.name !== 'SecurityError') throw error;
       }
     }
-  }
-  return dots;
-}
-
-// The mask is made of six-pixel dots. Sample each once, then join neighbouring
-// dots so a planet or a spiral catches the light as a single piece of foil.
-function readCosmosPrint(texture) {
-  const scale = 1.05 + Math.random() * 0.2;
-  const canvas = document.createElement('canvas');
-  const width = canvas.width = Math.ceil(foilWidth / scale);
-  const height = canvas.height = Math.ceil(foilHeight / scale);
-  const ctx = canvas.getContext('2d');
-  const left = Math.floor(Math.random() * (texture.naturalWidth - width * 6));
-  const top = Math.floor(Math.random() * (texture.naturalHeight - height * 6));
-  if (Math.random() < 0.5) ctx.transform(-1, 0, 0, 1, width, 0);
-  if (Math.random() < 0.5) ctx.transform(1, 0, 0, -1, 0, height);
-  ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(texture, left, top, width * 6, height * 6, 0, 0, width, height);
-  const pixels = ctx.getImageData(0, 0, width, height).data;
-  const shapes = [];
-
-  for (let i = 0; i < width * height; i++) {
-    if (!pixels[i * 4 + 3]) continue;
-    const dots = collectCosmosDots(pixels, width, height, i);
-    const path = new Path2D();
-    const size = dots.length === 1 ? 2 + Math.random() * 1.6 : scale * 1.65;
-    let cx = 0;
-    let cy = 0;
-    for (const dot of dots) {
-      const x = (dot % width + 0.5) * scale;
-      const y = (Math.floor(dot / width) + 0.5) * scale;
-      path.rect(x - size / 2, y - size / 2, size, size);
-      cx += x;
-      cy += y;
-    }
-    shapes.push({ x: cx / dots.length, y: cy / dots.length, path, large: dots.length > 5 });
-  }
-  return shapes;
-}
-
-function createFacet(shape) {
-  const angle = Math.random() * Math.PI;
-  return {
-    ...shape,
-    nx: Math.cos(angle),
-    ny: Math.sin(angle),
-    offset: (Math.random() * 2 - 1) * (shape.large ? 0.75 : 1),
-    width: (shape.large ? 0.31 : 0.22) + Math.random() * 0.16,
-    tint: Math.floor(Math.random() * 4),
-  };
-}
-
-function createCosmosPattern() {
-  const shapes = [];
-  for (let i = 0; i < 540; i++) {
-    const x = 55 + Math.random() * 246;
-    const y = 14 + Math.random() * 258;
-    const size = 1.4 + Math.random() ** 4 * 2.4;
-    const path = new Path2D();
-    path.rect(x - size / 2, y - size / 2, size, size);
-    shapes.push({ x, y, path });
+    painter.paint(mascotTilt, dark());
   }
 
-  // Keep the fine grain visible even while the texture is loading.
-  const flecks = shapes.map(createFacet);
-  const texture = new Image();
-  texture.onload = () => {
+  if (mascotCosmos.transferControlToOffscreen && window.createImageBitmap && window.Worker && location.protocol !== 'file:') {
     try {
-      flecks.push(...readCosmosPrint(texture).map(createFacet));
+      worker = new Worker('cosmos.js?v=1');
     } catch (error) {
-      // Some browsers block canvas pixel reads when opened via file://.
       if (error.name !== 'SecurityError') throw error;
-      return;
     }
-    if (mascotHolo.classList.contains('is-hovered')) drawMascotCosmos(mascotTilt);
+  }
+
+  if (worker) {
+    worker.onerror = () => {
+      worker.terminate();
+      worker = null;
+      // A transferred canvas cannot take a local context again.
+      const replacement = mascotCosmos.cloneNode();
+      mascotCosmos.replaceWith(replacement);
+      mascotCosmos = replacement;
+      paintLocally();
+    };
+    const canvas = mascotCosmos.transferControlToOffscreen();
+    worker.postMessage({ canvas }, [canvas]);
+  } else {
+    paintLocally();
+  }
+
+  texture.onload = async () => {
+    if (worker) {
+      const bitmap = await createImageBitmap(texture);
+      if (worker) worker.postMessage({ texture: bitmap }, [bitmap]);
+      else bitmap.close();
+    } else {
+      paintLocally();
+    }
   };
   texture.src = 'assets/holo-alpha.png';
-  return flecks;
-}
 
-function getFoilLight({ x: tiltX, y: tiltY }) {
-  // The reflection tightens and brightens as the surface faces the upper-left light.
-  const alignment = Math.exp(-((tiltX + 0.22) ** 2 + (tiltY + 0.26) ** 2) / 0.3);
-  const angle = 0.54 + tiltX * 0.42 - tiltY * 0.32;
-  return {
-    // Reflect toward the raised edge, opposite the pointer, within the printed area.
-    x: foilWidth * (0.5 - tiltX * 0.4),
-    y: foilHeight * (0.5 - tiltY * 0.5),
-    nx: Math.cos(angle),
-    ny: Math.sin(angle),
-    width: 134 - 36 * alignment,
-    length: 184 - 34 * alignment,
-    strength: 0.7 + 0.3 * alignment,
-    // Keep the tint bounded even when tilting all the way into a corner.
-    tint: Math.tanh(tiltX * 1.9 - tiltY * 1.1),
-  };
-}
-
-function drawFoilSurface(ctx, light, dark) {
-  ctx.clearRect(0, 0, foilWidth, foilHeight);
-  ctx.save();
-  const dx = light.width * light.nx;
-  const dy = light.width * light.ny;
-  const sheen = ctx.createLinearGradient(light.x - dx, light.y - dy, light.x + dx, light.y + dy);
-  const hue = dark ? 40 + light.tint * 6 : 210 + light.tint * 17;
-  const left = dark ? `${hue - 7} 47% 49%` : `${hue + 17} 38% 48%`;
-  const center = dark ? `${hue} 100% 69%` : `${hue} 60% 60%`;
-  const right = dark ? `${hue - 4} 65% 64%` : `${hue - 8} 49% 44%`;
-  sheen.addColorStop(0, `hsl(${left} / 0)`);
-  sheen.addColorStop(0.28, `hsl(${left} / ${dark ? 0.15 : 0.16})`);
-  sheen.addColorStop(0.5, `hsl(${center} / ${dark ? 0.43 : 0.39})`);
-  sheen.addColorStop(0.7, `hsl(${right} / ${dark ? 0.14 : 0.17})`);
-  sheen.addColorStop(1, `hsl(${right} / 0)`);
-  ctx.fillStyle = sheen;
-  ctx.globalAlpha = light.strength;
-  ctx.fillRect(0, 0, foilWidth, foilHeight);
-
-  // Fade along the reflection too, so movement parallel to the band stays visible.
-  const tx = -light.ny * light.length;
-  const ty = light.nx * light.length;
-  const falloff = ctx.createLinearGradient(light.x - tx, light.y - ty, light.x + tx, light.y + ty);
-  falloff.addColorStop(0, 'transparent');
-  falloff.addColorStop(0.5, 'black');
-  falloff.addColorStop(1, 'transparent');
-  ctx.globalAlpha = 1;
-  ctx.globalCompositeOperation = 'destination-in';
-  ctx.fillStyle = falloff;
-  ctx.fillRect(0, 0, foilWidth, foilHeight);
-  ctx.restore();
-}
-
-function createCosmosRenderer() {
-  const ctx = mascotCosmos.getContext('2d');
-  mascotCosmos.width = foilWidth * 2;
-  mascotCosmos.height = foilHeight * 2;
-  ctx.scale(2, 2);
-
-  const flecks = createCosmosPattern();
-  const blueFoil = ['#69c5df', '#8ba5ec', '#98e2e2', '#b2d8fa'];
-  const ivoryFoil = ['#b58953', '#cf9d4c', '#ac9076', '#e3b067'];
-
-  return (tilt) => {
-    const dark = document.documentElement.dataset.theme === 'dark';
-    const palette = dark ? ivoryFoil : blueFoil;
-    const light = getFoilLight(tilt);
-    drawFoilSurface(ctx, light, dark);
-
-    for (const { x, y, path, nx, ny, offset, width, tint } of flecks) {
-      // Project the changing view onto each facet. Outside its narrow cone it goes dark.
-      const distance = Math.abs(nx * tilt.x + ny * tilt.y - offset) / width;
-      if (distance >= 1) continue;
-
-      const flash = (1 - distance * distance) ** 2;
-      const dx = x - light.x;
-      const dy = y - light.y;
-      const across = (dx * light.nx + dy * light.ny) / light.width;
-      const along = (dy * light.nx - dx * light.ny) / light.length;
-      const illumination = light.strength * Math.exp(-2.4 * across * across) * Math.max(0, 1 - Math.abs(along));
-      ctx.globalAlpha = flash * (0.14 + 0.86 * illumination);
-      ctx.fillStyle = palette[tint];
-
-      ctx.fill(path);
-    }
-    ctx.globalAlpha = 1;
+  return ({ x, y }) => {
+    if (worker) worker.postMessage({ x, y, dark: dark() });
+    else painter.paint({ x, y }, dark());
   };
 }
 
@@ -690,6 +575,15 @@ let mascotTiltFrame;
 let mascotTouchTimer;
 let previousTiltTime;
 const mascotTilt = { x: 0, y: 0, targetX: 0, targetY: 0 };
+
+// Decode the print and prepare the gradients before the first mouse movement.
+if (matchMedia('(hover: hover)').matches && window.requestIdleCallback) {
+  requestIdleCallback(() => {
+    if (drawMascotCosmos) return;
+    drawMascotCosmos = createCosmosRenderer();
+    drawMascotCosmos(mascotTilt);
+  });
+}
 
 function renderMascotTilt(time) {
   mascotTiltFrame = undefined;
@@ -752,32 +646,25 @@ mascotHolo.addEventListener('pointerleave', (event) => {
 mascotHolo.addEventListener('pointercancel', resetMascotTilt);
 window.addEventListener('blur', resetMascotTilt);
 
-window.addEventListener('scroll', () => {
-  updateScrollProgress();
-  updateMusicDock();
-}, { passive: true });
-window.addEventListener('resize', () => {
-  updateScrollProgress();
-  updateMusicDock();
-});
-updateScrollProgress();
-updateMusicDock();
+window.addEventListener('scroll', updateScrollState, { passive: true });
+window.addEventListener('resize', updateScrollState);
+updateScrollState();
 revealSections();
 
 const birthday = { year: 2006, month: 9, day: 2 };
-const italianTimeZone = 'Europe/Rome';
+const italianClock = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Europe/Rome',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+  hourCycle: 'h23',
+});
 
 function getItalianDate(date) {
-  const parts = new Intl.DateTimeFormat('en-GB', {
-    timeZone: italianTimeZone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hourCycle: 'h23',
-  }).formatToParts(date);
+  const parts = italianClock.formatToParts(date);
   const value = (type) => Number(parts.find((part) => part.type === type).value);
 
   return new Date(Date.UTC(
@@ -848,23 +735,21 @@ setBubbleMessage(birthdayBubble.textContent.trim());
 bubbleTargets.forEach(attachBubbleEvents);
 
 function shakeRandomLetters() {
-  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, {
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
     acceptNode(node) {
-      const parent = node.parentElement;
-      const hasVisibleLetter = /\S/.test(node.textContent);
-      const bounds = parent?.getBoundingClientRect();
-      const isOnScreen = bounds
-        && bounds.bottom > 0
+      // Prune entire excluded subtrees, especially the background graph.
+      if (node.nodeType === Node.ELEMENT_NODE) {
+        return node.matches(
+          'script, style, [aria-hidden="true"], .letter-shake, .title-letter, .birthday-bubble-letter, .accent-note, .birthday-age, .entry-link, .contact-list a',
+        ) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_SKIP;
+      }
+      if (!/\S/.test(node.textContent)) return NodeFilter.FILTER_REJECT;
+      const bounds = node.parentElement.getBoundingClientRect();
+      const isOnScreen = bounds.bottom > 0
         && bounds.top < window.innerHeight
         && bounds.right > 0
         && bounds.left < window.innerWidth;
-      const isExcluded = parent?.closest(
-        'script, style, [aria-hidden="true"], .letter-shake, .title-letter, .birthday-bubble-letter, .accent-note, .birthday-age, .entry-link, .contact-list a',
-      );
-
-      return hasVisibleLetter && isOnScreen && !isExcluded
-        ? NodeFilter.FILTER_ACCEPT
-        : NodeFilter.FILTER_REJECT;
+      return isOnScreen ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
     },
   });
   const textNodes = [];
@@ -1138,32 +1023,35 @@ updateAge();
 setInterval(updateAge, 1_000);
 scheduleRandomShake();
 
+let shineFrame;
 reduceShineMotion.addEventListener('change', () => {
   if (reduceShineMotion.matches) {
+    cancelAnimationFrame(shineFrame);
     if (drawMascotCosmos) setMascotTilt(0, 0);
     document.querySelectorAll('.accent-note, .birthday-age').forEach((element) => {
       element.style.removeProperty('--shine-x');
     });
+  } else {
+    shineFrame = requestAnimationFrame(updateAccentShine);
   }
 });
 
 function updateAccentShine(time) {
-  if (!reduceShineMotion.matches) {
-    const portfolioBounds = document.querySelector('.portfolio').getBoundingClientRect();
-    const progress = (time % 6000) / 6000;
-    const beamX = portfolioBounds.left - 80 + progress * (portfolioBounds.width + 160);
+  const { left, width } = portfolio.getBoundingClientRect();
+  const beamX = left - 80 + (time % 6000) / 6000 * (width + 160);
+  const notes = portfolio.querySelectorAll('.accent-note, .birthday-age');
+  const bounds = Array.from(notes, note => note.getBoundingClientRect());
 
-    document.querySelectorAll('.accent-note, .birthday-age').forEach((element) => {
-      const bounds = element.getBoundingClientRect();
-      const localX = beamX - bounds.left;
-      element.style.setProperty('--shine-x', `${localX}px`);
-    });
-  }
-
-  requestAnimationFrame(updateAccentShine);
+  // Read all positions before writing. Outside the 55px gradient the ink is solid.
+  notes.forEach((note, i) => {
+    const x = beamX - bounds[i].left;
+    if (x < -55 || x > bounds[i].width + 55) note.style.removeProperty('--shine-x');
+    else note.style.setProperty('--shine-x', `${x}px`);
+  });
+  shineFrame = requestAnimationFrame(updateAccentShine);
 }
 
-requestAnimationFrame(updateAccentShine);
+if (!reduceShineMotion.matches) shineFrame = requestAnimationFrame(updateAccentShine);
 
 function setDominoOrigin(activeEntry) {
   const activeIndex = Array.from(entries).indexOf(activeEntry);

@@ -120,14 +120,19 @@ class BeetleWalker {
     }
   }
 
-  draw(ctx, mode = 'walk', action) {
+  pose() {
     // Snap the body and planted feet to the same pixel grid.
     const { pitch } = beetleSprite;
     const x = Math.round(this.position.x);
     const y = Math.round(this.position.y * pitch);
     const angle = this.position.angle + this.gait.sway;
     const legs = this.gait.pose({ x, y: y / pitch, angle });
-    beetleSprite.draw(ctx, angle, legs, this.elapsed, mode, action);
-    return { x: x * this.scale, y: y * this.scale };
+    return { x: x * this.scale, y: y * this.scale, angle, legs, time: this.elapsed };
+  }
+
+  draw(ctx, mode = 'walk', action) {
+    const { x, y, angle, legs, time } = this.pose();
+    beetleSprite.draw(ctx, angle, legs, time, mode, action);
+    return { x, y };
   }
 }

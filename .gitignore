@@ -9,6 +9,7 @@ tmp/
 !/beetle/gait.js
 !/beetle/pet.js
 !/beetle/portfolio.js
+!/beetle/renderer.js
 !/beetle/sprite.js
 !/beetle/walker.js
 !/beetle/anger.png

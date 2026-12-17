@@ -147,6 +147,8 @@ class BeetleCursor {
 
   assemble(time) {
     const { ctx, sheet, row, hotspot } = this;
+    const pageX = this.x + scrollX;
+    const pageY = this.y + scrollY;
     for (const p of this.pieces) {
       const progress = (time - p.delay) / p.duration;
       if (progress < 0) continue;
@@ -159,10 +161,10 @@ class BeetleCursor {
 
       // Anchor each source to the page when it appears. Only the destination
       // follows the pointer, even if it moves mid-flight.
-      p.fromX ??= this.x + scrollX + p.offsetX;
-      p.fromY ??= this.y + scrollY + p.offsetY;
-      const dx = p.fromX - scrollX - this.x - x;
-      const dy = p.fromY - scrollY - this.y - p.y;
+      p.fromX ??= pageX + p.offsetX;
+      p.fromY ??= pageY + p.offsetY;
+      const dx = p.fromX - pageX - x;
+      const dy = p.fromY - pageY - p.y;
       // Faint flecks gather into a short streak and resolve into the
       // original pixels in the final part of the flight.
       for (let i = 8; i >= 0; i--) {
